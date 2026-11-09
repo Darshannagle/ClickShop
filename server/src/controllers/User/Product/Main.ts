@@ -105,4 +105,21 @@ export default class Main {
       contextResponse.sendError(e);
     }
   }
+
+  static async getSpecialList(req: any) {
+    const { contextResponse, contextError } = req;
+    try {
+      const sanitizeResult = await sanitize(req.query, {
+        type: `required | in: new_arrival,best_sellers,featured_products`,
+      });
+      if (sanitizeResult?.error || !sanitizeResult?.body) {
+        throw contextError.client(sanitizeResult);
+      }
+      const { type } = req.query;
+      const list = await ProductDao.specialList(type);
+      contextResponse.sendOk(list, USER_MSG.PRODUCT.LIST.SUCCESS);
+    } catch (e) {
+      contextResponse.sendError(e);
+    }
+  }
 }

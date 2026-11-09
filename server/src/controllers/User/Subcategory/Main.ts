@@ -40,8 +40,14 @@ export default class Main {
   static async categorisedList(req: any) {
     const { contextResponse, contextError } = req;
     try {
-      const { id } = req?.params;
-      const list = await SubcategoryDao.find({ id });
+      const categoryId =
+        req?.query?.categoryId ||
+        req?.query?.id ||
+        req?.query?.category ||
+        req?.params?.id;
+      const list = await SubcategoryDao.find(
+        categoryId ? { categoryId } : {},
+      );
       contextResponse.sendOk(list, USER_MSG.CATEGORY.LIST.SUCCESS);
     } catch (e) {
       contextResponse.sendError(e);

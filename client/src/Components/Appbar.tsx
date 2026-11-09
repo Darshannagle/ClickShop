@@ -13,7 +13,7 @@ import MenuIcon from "@mui/icons-material/Menu";
 import Container from "@mui/material/Container";
 import Avatar from "@mui/material/Avatar";
 import Tooltip from "@mui/material/Tooltip";
-import { NavLink, useNavigate, useSearchParams } from "react-router-dom";
+import { NavLink, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import {
   Card,
   CardHeader,
@@ -30,7 +30,7 @@ import { Close, Favorite, Search, ShoppingCart } from "@mui/icons-material";
 import { isLoggedIn } from "../config/loginConfig";
 import { pages } from "../Routes";
 import Logo from "../assets/ClickShop.png";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 const navLinkStyles: unknown = ({ isActive }: { isActive: boolean }) => ({
   width: "100%",
   margin: 0,
@@ -95,6 +95,7 @@ const notifications = [
 ];
 function Appbar() {
   const navigate = useNavigate();
+  const location = useLocation();
   const [searchParams, setSearchParams] = useSearchParams();
   const [searchTerm, setSearchTerm] = useState(
     searchParams.get("search") || "",
@@ -103,25 +104,32 @@ function Appbar() {
   const [anchorElNotification, setAnchorElNotification] =
     useState<null | HTMLElement>(null);
 
+  // Keep search bar in sync with URL
+  useEffect(() => {
+    setSearchTerm(searchParams.get("search") || "");
+  }, [searchParams]);
+
   const handleSearch = (e: React.FormEvent) => {
     e.preventDefault();
     const term = searchTerm.trim();
 
-    if (term) {
-      if (location.pathname === "/products") {
-        // Already on products → just update the query string
-        setSearchParams({ search: term });
+    if (location.pathname === "/products") {
+      const nextParams = new URLSearchParams(searchParams);
+      if (term) {
+        nextParams.set("search", term);
       } else {
-        // Coming from another page
-        navigate(`/products?search=${encodeURIComponent(term)}`);
+        nextParams.delete("search");
       }
+      nextParams.delete("page"); // reset to page 1 on new search
+      setSearchParams(nextParams);
     } else {
-      if (location.pathname === "/products") {
-        setSearchParams({}); // clear search
+      if (term) {
+        navigate(`/products?search=${encodeURIComponent(term)}`);
       } else {
         navigate("/products");
       }
     }
+    setMobileOpen(false);
   };
   const handleSearchChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     setSearchTerm(e.target.value);
@@ -471,12 +479,36 @@ function Appbar() {
       <Drawer anchor="left" open={mobileOpen} onClose={handleDrawerToggle}>
         <Box
           sx={{
-            width: 250,
+            width: 280,
             height: "100%",
             backgroundColor: "var(--primary-color)",
             color: "var(--secondary-color)",
+            p: 2,
+            boxSizing: "border-box",
           }}
         >
+          <Box sx={{ mb: 2 }}>
+            <form onSubmit={handleSearch}>
+              <TextField
+                fullWidth
+                size="small"
+                placeholder="Search products..."
+                value={searchTerm}
+                onChange={handleSearchChange}
+                onKeyDown={handleKeyDown}
+                InputProps={{
+                  endAdornment: (
+                    <InputAdornment position="end">
+                      <IconButton type="submit" edge="end">
+                        <Search />
+                      </IconButton>
+                    </InputAdornment>
+                  ),
+                }}
+              />
+            </form>
+          </Box>
+          <Divider sx={{ mb: 1 }} />
           <List style={{}}>
             {pages.map(({ path, label }) => (
               <ListItem key={path} disablePadding>

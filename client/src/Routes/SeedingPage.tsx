@@ -11,7 +11,7 @@ import {
 import { useEffect, useState } from "react";
 import { endPoint } from "../config/siteConfig";
 import toast from "react-hot-toast";
-import { getAPIData } from "@/helper/apiHelper";
+import { getAPIData, HTTP_METHODS } from "@/helper/apiHelper";
 
 const SeedingPage = () => {
   const [categoryList, setCategoryList] = useState<any[]>([]);
@@ -41,7 +41,7 @@ const SeedingPage = () => {
   });
   // Fetch categories
   const fetchCategories = async () => {
-    const response = await getAPIData(endPoint.category.list, {}, "GET");
+    const response = await getAPIData(endPoint.category.list, {}, HTTP_METHODS.GET);
     if (response?.code === "0000") {
       setCategoryList(response?.data);
     } else {
@@ -54,7 +54,7 @@ const SeedingPage = () => {
     const response = await getAPIData(
       endPoint.subcategory.listByCategory,
       { field: "id", category: categoryId },
-      "GET",
+      HTTP_METHODS.GET,
     );
     if (response?.code === "0000") {
       setSubCategoryList(response?.data);
@@ -68,7 +68,7 @@ const SeedingPage = () => {
     const response = await getAPIData(
       endPoint.category.create,
       { name: categoryName },
-      "POST",
+      HTTP_METHODS.POST,
     );
     if (response?.code === "0000") {
       toast.success("Category created successfully");
@@ -84,7 +84,7 @@ const SeedingPage = () => {
     const response = await getAPIData(
       endPoint.subcategory.create,
       { name: subCategoryName, categoryId: selectedCategory },
-      "POST",
+      HTTP_METHODS.POST,
     );
     if (response?.code === "0000") {
       toast.success("Subcategory created successfully");
@@ -112,7 +112,7 @@ const SeedingPage = () => {
         images: images.split(",").map((img) => img.trim()),
         specifications: JSON.parse((specifications as any).toString()),
       },
-      "POST",
+      HTTP_METHODS.POST,
     );
     if (response?.code === "0000") {
       toast.success("Product created successfully");

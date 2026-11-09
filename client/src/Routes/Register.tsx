@@ -28,7 +28,7 @@ import {
 import toast from "react-hot-toast";
 import { useLoader } from "../context/LoaderContext";
 import { GoogleLogin, useGoogleOAuth } from "@react-oauth/google";
-import { getAPIData } from "../helper/apiHelper";
+import { getAPIData, HTTP_METHODS } from "../helper/apiHelper";
 import { endPoint } from "../config/siteConfig";
 
 const Register = () => {
@@ -108,7 +108,7 @@ const Register = () => {
         location: registrationData?.location,
         pinCode: registrationData?.pinCode,
       };
-      const res = await getAPIData(endPoint.auth.signUp, body, "POST");
+      const res = await getAPIData(endPoint.auth.signUp, body, HTTP_METHODS.POST);
 
       if (res?.code === "0000") {
         toast.success(res?.message);
@@ -154,7 +154,7 @@ const Register = () => {
         {
           token: credentialResponse?.credential,
         },
-        "POST",
+        HTTP_METHODS.POST,
       );
       console.log("res: ", res);
       if (res?.code === "0000") {
@@ -372,7 +372,7 @@ const Register = () => {
             // size="large"
             text="continue_with"
             shape="square"
-            // width="280"
+          // width="280"
           />
           {/* <FcGoogle size={30} onClick={googleLogin} /> */}
           <FaApple size={30} />

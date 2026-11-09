@@ -32,7 +32,7 @@ import {
 import ShoppingBagIcon from "@mui/icons-material/ShoppingBag";
 import LocationOnIcon from "@mui/icons-material/LocationOn";
 import PersonIcon from "@mui/icons-material/Person";
-import { getAPIData } from "../helper/apiHelper";
+import { getAPIData, HTTP_METHODS } from "../helper/apiHelper";
 import { endPoint } from "../config/siteConfig";
 import toast from "react-hot-toast";
 import { useLoader } from "../context/LoaderContext";
@@ -74,7 +74,7 @@ export default function MyAccount() {
   const { showLoader, hideLoader } = useLoader();
   const fetchProfile = async () => {
     try {
-      const res = await getAPIData(endPoint.user.profile, {}, "GET");
+      const res = await getAPIData(endPoint.user.profile, {}, HTTP_METHODS.GET);
       if (res?.code === "0000") {
         // toast.success(res?.message);
         return res?.data;
@@ -91,7 +91,7 @@ export default function MyAccount() {
 
   const getOrders = async () => {
     try {
-      const res = await getAPIData(endPoint.order.list, {}, "GET");
+      const res = await getAPIData(endPoint.order.list, {}, HTTP_METHODS.GET);
       if (res?.code === "0000") {
         // toast.success(res?.message);
         return res?.data;
@@ -108,7 +108,7 @@ export default function MyAccount() {
 
   const updateProfile = async () => {
     try {
-      const res = await getAPIData(endPoint.user.update, profile, "PUT");
+      const res = await getAPIData(endPoint.user.update, profile, HTTP_METHODS.PUT);
       if (res?.code === "0000") {
         showLoader();
         toast.success(res?.message);
@@ -536,7 +536,7 @@ export default function MyAccount() {
     const fetchAddresses = async () => {
       setLoading((prev) => ({ ...prev, address: true }));
       try {
-        const res = await getAPIData(endPoint.address.list, {}, "GET");
+        const res = await getAPIData(endPoint.address.list, {}, HTTP_METHODS.GET);
         if (res?.code === "0000") {
           setAddresses(res?.data ?? []);
         } else {
@@ -553,8 +553,7 @@ export default function MyAccount() {
       try {
         const res = await getAPIData(
           `${endPoint.address.delete}?id=${addressId}`,
-          {},
-          "DELETE",
+          {}, HTTP_METHODS.DELETE
         );
 
         if (res?.code === "0000") {
@@ -570,9 +569,9 @@ export default function MyAccount() {
 
     const addAddress = async () => {
       try {
-        const data = selectedAddress;
-        delete data.id;
-        const res = await getAPIData(endPoint.address.create, data, "POST");
+        const data = { ...selectedAddress };
+        delete (data as any).id;
+        const res = await getAPIData(endPoint.address.create, data, HTTP_METHODS.POST);
 
         if (res?.code === "0000") {
           fetchAddresses();
@@ -590,7 +589,7 @@ export default function MyAccount() {
         const res = await getAPIData(
           endPoint.address.update,
           selectedAddress,
-          "PUT",
+          HTTP_METHODS.PUT,
         );
 
         if (res?.code === "0000") {

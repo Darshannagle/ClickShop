@@ -1,4 +1,18 @@
 import { siteConfig } from "../config/siteConfig";
+export enum HTTP_METHODS {
+  GET = "GET",
+  POST = "POST",
+  PUT = "PUT",
+  DELETE = "DELETE",
+}
+
+export type HttpMethod =
+  | HTTP_METHODS
+  | "GET"
+  | "POST"
+  | "PUT"
+  | "DELETE"
+  | `${HTTP_METHODS}`;
 // import axios from "axios";
 // Axios Instance [
 // const axiosInstance = axios.create({
@@ -39,7 +53,7 @@ const buildQueryString = (data: { [x: string]: any } = {}): string => {
 async function getAPIData(
   url = "",
   data: any = {},
-  method = "GET",
+  method: HttpMethod = HTTP_METHODS.GET,
   customURL = false,
   headers = {},
   formData = false,
@@ -65,11 +79,12 @@ async function getAPIData(
   };
 
   const validMethods = ["GET", "POST", "PUT", "DELETE"];
-  const methodParam = validMethods.includes(method.toUpperCase())
-    ? method.toUpperCase()
+  const methodParam = validMethods.includes(String(method).toUpperCase())
+    ? String(method).toUpperCase()
     : "GET";
 
-  const queryString = methodParam === "GET" ? buildQueryString(data) : "";
+  const queryString =
+    methodParam === "GET" ? buildQueryString(data) : "";
 
   try {
     const finalUrl = customURL
@@ -102,12 +117,12 @@ async function getAPIData(
       window.location.href = "/login";
     }
     return resData;
-  } catch (error) {
+  } catch (error: any) {
     console.error("API Request Error:", error);
     // throw error;
     return {
       status: false,
-      message: error.message,
+      message: error?.message || "Something went wrong",
     };
   }
 }

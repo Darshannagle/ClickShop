@@ -7,29 +7,41 @@ import { Box, Tab } from "@mui/material";
 import CustomTabPanel from "../Components/CustomTabPanel";
 import Products from "../Components/Products/Products";
 import { endPoint } from "../config/siteConfig";
-import { getAPIData } from "../helper/apiHelper";
+import { getAPIData, HTTP_METHODS } from "../helper/apiHelper";
+
+const TAB_PRODUCTS_TYPE: string[] = [
+  "new_arrival",
+  "best_sellers",
+  "featured_products",
+];
+
 const Home = () => {
   const [tab, setTab] = useState(0);
   const [products, setProducts] = useState([]);
   const fetchProducts = async () => {
-    const url = endPoint.product.list;
+    const url = endPoint.product.specialList;
+    const type: string = TAB_PRODUCTS_TYPE[tab];
     const queryparams = {
-      page: 0,
-      size: 10,
-      sortBy: "name",
-      sortOrder: "asc",
+      type,
+      // page: 0,
+      // size: 10,
+      // sortBy: "name",
+      // sortOrder: "asc",
     };
-    const prodRes = await getAPIData(url, queryparams, "POST");
+    const prodRes = await getAPIData(url, queryparams, HTTP_METHODS.GET);
     if (prodRes?.code === "0000") {
       setProducts(prodRes?.data?.records);
     } else {
-      console.error("error while fetching products : ", prodRes?.errors[1]);
+      console.error(
+        "error while fetching products : ",
+        prodRes?.errors?.[0] || prodRes?.message,
+      );
     }
   };
   useEffect(() => {
     fetchProducts();
   }, [tab]);
-  const changeTab = (_event: any, tab) => {
+  const changeTab = (_event: any, tab: number) => {
     setTab(tab);
   };
   return (
@@ -96,8 +108,8 @@ const Home = () => {
           variant="standard"
           TabIndicatorProps={{ style: { backgroundColor: "black" } }}
 
-          // textColor="var(--secondary-color)"
-          // indicatorColor="var(--secondary-color)"
+        // textColor="var(--secondary-color)"
+        // indicatorColor="var(--secondary-color)"
         >
           <Tab
             className="tab"
@@ -127,7 +139,7 @@ const Home = () => {
             }}
           ></Tab>
         </Tabs>
-        <CustomTabPanel value={tab} index={0}>
+        {/* <CustomTabPanel value={tab} index={0}>
           <Products products={products} />
         </CustomTabPanel>
         <CustomTabPanel value={tab} index={1}>
@@ -135,7 +147,14 @@ const Home = () => {
         </CustomTabPanel>
         <CustomTabPanel value={tab} index={2}>
           1
-        </CustomTabPanel>
+        </CustomTabPanel> */}
+        {TAB_PRODUCTS_TYPE.map((_v: string, i: number) => {
+          return (
+            <CustomTabPanel key={_v} value={tab} index={i}>
+              <Products products={products} />
+            </CustomTabPanel>
+          );
+        })}
       </Box>
     </Box>
   );

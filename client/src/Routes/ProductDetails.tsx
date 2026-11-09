@@ -20,7 +20,7 @@ import {
 import { useEffect, useState } from "react";
 import { useParams } from "react-router-dom";
 import { useLoader } from "../context/LoaderContext";
-import { getAPIData } from "../helper/apiHelper";
+import { getAPIData, HTTP_METHODS } from "../helper/apiHelper";
 import { endPoint } from "../config/siteConfig";
 import toast from "react-hot-toast";
 import ProductImageGallery from "../Components/ProductImageGallery";
@@ -48,7 +48,7 @@ const ProductDetails = ({ isCart = false }) => {
       const res = await getAPIData(
         endPoint.product.details,
         { id: productId },
-        "GET",
+        HTTP_METHODS.GET,
       );
 
       if (res?.code === "0000") {
@@ -75,7 +75,7 @@ const ProductDetails = ({ isCart = false }) => {
       const cartReponse = await getAPIData(
         endPoint.cartItem.create,
         payload,
-        "POST",
+        HTTP_METHODS.POST,
       );
 
       if (cartReponse.code === "0000") {
@@ -181,48 +181,54 @@ const ProductDetails = ({ isCart = false }) => {
             </Card>
 
             {/* Specifications Table */}
-            <Box>
-              <Typography variant="subtitle1" fontWeight={700} mb={1.5}>
-                Specifications
-              </Typography>
-              <TableContainer
-                component={Paper}
-                variant="outlined"
-                sx={{ borderRadius: 2, overflow: "hidden" }}
-              >
-                <Table size="small">
-                  <TableBody>
-                    {Object.entries(product.specifications).map(
-                      ([key, value], index) => (
-                        <TableRow
-                          key={key}
-                          sx={{
-                            "&:last-child td, &:last-child th": { border: 0 },
-                            backgroundColor:
-                              index % 2 === 0 ? "white" : "action.hover",
-                          }}
-                        >
-                          <TableCell
-                            component="th"
-                            scope="row"
-                            sx={{
-                              fontWeight: 600,
-                              width: "40%",
-                              color: "text.secondary",
-                            }}
-                          >
-                            {key}
-                          </TableCell>
-                          <TableCell sx={{ fontWeight: 500 }}>
-                            {value as any}
-                          </TableCell>
-                        </TableRow>
-                      ),
-                    )}
-                  </TableBody>
-                </Table>
-              </TableContainer>
-            </Box>
+            {product?.specifications &&
+              typeof product.specifications === "object" &&
+              Object.keys(product.specifications).length > 0 && (
+                <Box>
+                  <Typography variant="subtitle1" fontWeight={700} mb={1.5}>
+                    Specifications
+                  </Typography>
+                  <TableContainer
+                    component={Paper}
+                    variant="outlined"
+                    sx={{ borderRadius: 2, overflow: "hidden" }}
+                  >
+                    <Table size="small">
+                      <TableBody>
+                        {Object.entries(product.specifications).map(
+                          ([key, value], index) => (
+                            <TableRow
+                              key={key}
+                              sx={{
+                                "&:last-child td, &:last-child th": {
+                                  border: 0,
+                                },
+                                backgroundColor:
+                                  index % 2 === 0 ? "white" : "action.hover",
+                              }}
+                            >
+                              <TableCell
+                                component="th"
+                                scope="row"
+                                sx={{
+                                  fontWeight: 600,
+                                  width: "40%",
+                                  color: "text.secondary",
+                                }}
+                              >
+                                {key}
+                              </TableCell>
+                              <TableCell sx={{ fontWeight: 500 }}>
+                                {String(value ?? "")}
+                              </TableCell>
+                            </TableRow>
+                          ),
+                        )}
+                      </TableBody>
+                    </Table>
+                  </TableContainer>
+                </Box>
+              )}
 
             <Divider />
             {/* Action Section (Cart Logic) */}

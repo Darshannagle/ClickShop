@@ -14,7 +14,7 @@ import { useForm, Controller } from "react-hook-form";
 import { NavLink, useNavigate } from "react-router-dom";
 // import { useAppDispatch, useAppSelector } from "../../store";
 import { useLoader } from "../../context/LoaderContext";
-import { getAPIData } from "../../helper/apiHelper";
+import { getAPIData, HTTP_METHODS } from "../../helper/apiHelper";
 import { endPoint } from "../../config/siteConfig";
 import toast from "react-hot-toast";
 // import { setToken } from "../../store/authSlice";
@@ -49,7 +49,11 @@ const Login = () => {
 
     try {
       showLoader();
-      const response = await getAPIData(endPoint.auth.logIn, payload, "POST");
+      const response = await getAPIData(
+        endPoint.auth.logIn,
+        payload,
+        HTTP_METHODS.POST,
+      );
 
       if (response?.code === "0000") {
         toast.success(response?.data?.message || response?.message, {

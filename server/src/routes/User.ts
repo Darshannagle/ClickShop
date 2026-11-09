@@ -40,6 +40,7 @@ route.post("/product/list", Product.Main.list);
 route.get("/product/details", Product.Main.details);
 route.post("/product/create", userAuth, Product.Main.create);
 route.get("/product/brand-list", Product.Main.brandList);
+route.get("/product/special-list", Product.Main.getSpecialList);
 
 // Cart Item ------------------------------------------
 route.post("/cart-item/create", userAuth, CartIItem.Main.create);

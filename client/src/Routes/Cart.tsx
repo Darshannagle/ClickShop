@@ -19,12 +19,12 @@ import {
   Alert,
 } from "@mui/material";
 import { useEffect, useState } from "react";
-import { useLoader } from "../context/LoaderContext";
-import { getAPIData } from "../helper/apiHelper";
+import { getAPIData, HTTP_METHODS } from "../helper/apiHelper";
 import { endPoint } from "../config/siteConfig";
 import toast from "react-hot-toast";
 import { Add, Delete, Remove } from "@mui/icons-material";
 import { useNavigate } from "react-router-dom";
+import { useLoader } from "@/context/LoaderContext";
 
 const Cart = () => {
   const [cart, setCart] = useState([]);
@@ -40,7 +40,7 @@ const Cart = () => {
   const fetchCart = async () => {
     try {
       showLoader();
-      const res = await getAPIData(endPoint.cartItem.list, {}, "GET");
+      const res = await getAPIData(endPoint.cartItem.list, {}, HTTP_METHODS.GET);
       if (res?.code === "0000") {
         setCart(res?.data?.records ?? []);
         setTotalDetails({
@@ -52,9 +52,9 @@ const Cart = () => {
       } else {
         toast.error(res?.message || "Something went wrong");
       }
-    } catch (error) {
+    } catch (error: any) {
       //   setError(err.message);
-      toast.error(error.message || "Something went wrong");
+      toast.error(error?.message || "Something went wrong");
     } finally {
       hideLoader();
     }
@@ -67,7 +67,11 @@ const Cart = () => {
         items: [...prev.items, id],
       }));
 
-      const res = await getAPIData(endPoint.cartItem.delete, { id }, "DELETE");
+      const res = await getAPIData(
+        endPoint.cartItem.delete,
+        { id },
+        HTTP_METHODS.DELETE,
+      );
 
       if (res?.code === "0000") {
         toast.success("Item deleted successfully");
@@ -95,7 +99,7 @@ const Cart = () => {
       const res: any = await getAPIData(
         endPoint.cartItem.setQuantity,
         { id: id, quantity },
-        "POST",
+        HTTP_METHODS.POST,
       );
 
       if (res?.code === "0000") {
@@ -360,7 +364,7 @@ const Cart = () => {
                 id=""
                 label=""
                 value={""}
-                onChange={() => {}}
+                onChange={() => { }}
                 size="small"
               />
               <br />

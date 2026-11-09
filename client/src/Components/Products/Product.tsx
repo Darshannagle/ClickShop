@@ -13,24 +13,20 @@ import Constant from "@/config/Constant";
 
 const Product = (props) => {
   const { product } = props;
-  const naviate = useNavigate();
+  const navigate = useNavigate();
   return (
     <Grid
       key={product?.id}
-      // m={"10px 5px"}
-      height={"max-width"}
-      border={"1px solid #ddd"}
-      borderRadius={"5px"}
       size={{ xs: 12, sm: 6, md: 12, lg: 6, xl: 6 }}
     >
       <Card
-        onClick={() => naviate(`/product/${product?.id}`)}
+        onClick={() => navigate(`/product/${product?.id}`)}
         sx={{
           borderRadius: "5px",
           height: "100%",
           // width: "100%",
           gap: { md: 1 },
-          px: 1,
+          p: 1,
           cursor: "pointer",
           textAlign: "left",
           display: "flex",
@@ -42,7 +38,11 @@ const Product = (props) => {
       >
         <Box
           component={"img"}
-          src={product?.images}
+          src={
+            Array.isArray(product?.images)
+              ? product?.images[0]
+              : product?.images
+          }
           sx={{
             // border: 1,
             width: {
@@ -56,7 +56,7 @@ const Product = (props) => {
         />
         <CardContent
           sx={{
-            // border: 1,
+            width: { xs: "80%", md: "70%" },
             my: { md: "10px", xs: "5px" },
             height: "80%",
             display: "flex",
@@ -110,7 +110,7 @@ const Product = (props) => {
             {product?.salePrice}
           </Typography>
           {/* <s>${product?.basePrice}</s> */}
-          <ContainedButton href={`/product/${product?.id}`} width={"80px"}>
+          <ContainedButton href={`/product/${product?.id}`} sx={{ width: { xs: "150px", md: "80px" } }}>
             Buy Now
           </ContainedButton>
         </CardActions>

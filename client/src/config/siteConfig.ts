@@ -24,6 +24,8 @@ interface EndPoint {
     create: string;
     list: string;
     details: string;
+    specialList: string;
+    brandList: string;
   };
   user: {
     profile: string;
@@ -84,6 +86,8 @@ const endPoint: EndPoint = {
     create: "/api/product/create",
     list: "/api/product/list",
     details: "/api/product/details",
+    specialList: "/api/product/special-list",
+    brandList: "/api/product/brand-list",
   },
   user: {
     profile: "/api/user/get-profile",

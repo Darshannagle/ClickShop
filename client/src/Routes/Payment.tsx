@@ -3,7 +3,7 @@ import OutlinedButton from "@/Components/Button/OutlinedButton";
 import Constant from "@/config/Constant";
 import { endPoint } from "@/config/siteConfig";
 import { useLoader } from "@/context/LoaderContext";
-import { getAPIData } from "@/helper/apiHelper";
+import { getAPIData, HTTP_METHODS } from "@/helper/apiHelper";
 import { toString } from "@/models/Address.interface";
 import { AttachMoney, CreditCard } from "@mui/icons-material";
 import {
@@ -39,13 +39,13 @@ import { useNavigate } from "react-router-dom";
 
 const Payment = () => {
   const steps = ["Address", "Shipping", "Payment"];
-  const [selectedShipping, setSelectedShipping] = useState("");
+  const [selectedShipping, setSelectedShipping] = useState("FREE");
   const shippingMethods = [
     { name: "FREE", title: "Free", tag: "", price: 0 },
     { name: "FAST", title: "Fast", tag: "Recommended", price: 20 },
   ];
   const [addresses, setAddresses] = useState<any[]>([]);
-  const [selectedAddress, setSelectedAddress] = useState(null);
+  const [selectedAddress, setSelectedAddress] = useState<any>(null);
   const [order, setOrder] = useState<any>({
     cartItems: [],
     addressId: null,
@@ -61,13 +61,18 @@ const Payment = () => {
 
   const fetchAddresses = async () => {
     try {
-      const res = await getAPIData(endPoint.address.list, {}, "GET");
+      const res = await getAPIData(endPoint.address.list, {}, HTTP_METHODS.GET);
       if (res?.code === "0000") {
-        setAddresses(res?.data);
+        setAddresses(res?.data ?? []);
+        const defaultAddr =
+          res?.data?.find((a: any) => a.default) || res?.data?.[0];
+        if (defaultAddr) {
+          setSelectedAddress((prev: any) => prev || defaultAddr);
+        }
       } else {
         toast.error(res?.message || "Something went wrong");
       }
-    } catch (error) {
+    } catch (error: any) {
       toast.error(error?.message || "Something went wrong");
     }
   };
@@ -75,7 +80,7 @@ const Payment = () => {
   const fetchCart = async () => {
     try {
       showLoader();
-      const res = await getAPIData(endPoint.cartItem.list, {}, "GET");
+      const res = await getAPIData(endPoint.cartItem.list, {}, HTTP_METHODS.GET);
 
       if (res?.code === "0000") {
         setOrder((prev: any) => ({
@@ -89,9 +94,9 @@ const Payment = () => {
       } else {
         toast.error(res?.message || "Something went wrong");
       }
-    } catch (error) {
+    } catch (error: any) {
       //   setError(err.message);
-      toast.error(error.message || "Something went wrong");
+      toast.error(error?.message || "Something went wrong");
     } finally {
       hideLoader();
     }
@@ -110,7 +115,6 @@ const Payment = () => {
         </Typography>
         <Box sx={{ display: "flex", flexDirection: "column", gap: 2 }}>
           <Box
-            // key={address}
             sx={{
               justifyContent: "center",
               display: "flex",
@@ -122,10 +126,13 @@ const Payment = () => {
               sx={{ width: { xs: "90%", sm: "70%" }, mx: "auto" }}
               aria-labelledby="demo-radio-buttons-group-label"
               name="radio-buttons-group"
+              value={selectedAddress?.id ?? ""}
               onChange={(_e, value) => {
-                setSelectedAddress(value);
+                const addr = addresses.find(
+                  (a: any) => String(a?.id) === String(value),
+                );
+                setSelectedAddress(addr || null);
               }}
-              // onChange={(e, value) => setSelectedAddress(value)}
             >
               {Array.isArray(addresses) && addresses.length ? (
                 addresses.map((address) => (
@@ -155,20 +162,13 @@ const Payment = () => {
                   >
                     <FormControlLabel
                       value={address?.id}
-                      defaultChecked={address?.default}
                       checked={
                         String(selectedAddress?.id) === String(address?.id)
                       }
                       control={<Radio />}
-                      onSelect={() => {
-                        setSelectedAddress(address?.id);
-                      }}
                       sx={{ width: "100%", m: 1 }}
                       label={
                         <CardHeader
-                          // avatar={
-                          //   <Avatar sx={{ bgcolor: "primary.main" }}>🏠</Avatar>
-                          // }
                           title={
                             <Typography fontWeight={600}>
                               {address?.addressLine1}, {address?.addressLine2}
@@ -183,9 +183,13 @@ const Payment = () => {
                         />
                       }
                     />
-                    {/* <CardContent> */}
-                    {address?.default && "Default Address"}
-                    {/* </CardContent> */}
+                    {address?.default && (
+                      <Box sx={{ px: 2, pb: 1 }}>
+                        <Typography variant="caption" color="text.secondary">
+                          Default Address
+                        </Typography>
+                      </Box>
+                    )}
                   </Card>
                 ))
               ) : (
@@ -214,93 +218,77 @@ const Payment = () => {
 
   const Shipping = () => {
     return (
-      <>
-        <Box
-          // key={address}
-          sx={{
-            justifyContent: "center",
-            display: "flex",
-            alignItems: "center",
-            gap: 2,
+      <Box
+        sx={{
+          justifyContent: "center",
+          display: "flex",
+          alignItems: "center",
+          gap: 2,
+        }}
+      >
+        <RadioGroup
+          sx={{ width: { xs: "90%", sm: "70%" }, mx: "auto" }}
+          aria-labelledby="demo-radio-buttons-group-label"
+          name="radio-buttons-group"
+          value={selectedShipping}
+          onChange={(_e, value) => {
+            setSelectedShipping(value);
           }}
         >
-          <RadioGroup
-            sx={{ width: { xs: "90%", sm: "70%" }, mx: "auto" }}
-            aria-labelledby="demo-radio-buttons-group-label"
-            name="radio-buttons-group"
-            onChange={(_e, value) => {
-              setSelectedAddress(value);
-            }}
-            // onChange={(e, value) => setSelectedAddress(value)}
-          >
-            {shippingMethods.map((shipping) => (
-              <Card
-                key={shipping?.name}
-                onClick={() => {
-                  setSelectedShipping(shipping?.name);
-                }}
-                sx={{
-                  m: 1,
-                  borderRadius: 2,
-                  transition: "0.3s",
-                  border: () =>
-                    String(selectedShipping) === String(shipping?.name)
-                      ? `2px solid var(--secondary-color)`
-                      : "1px solid #ddd",
-                  "&:hover": {
-                    boxShadow: 4,
-                    borderColor: "var(--secondary-color)",
-                  },
-                }}
-                // elevation={
-                //   String(selectedAddress?.id) === String(address?.id) ? 2 : 1
-                // }
-              >
-                <FormControlLabel
-                  value={shipping?.name}
-                  checked={String(selectedShipping) === String(shipping?.name)}
-                  control={<Radio />}
-                  onSelect={() => {
-                    setSelectedShipping(shipping?.name);
-                  }}
-                  sx={{ width: "100%", m: 1 }}
-                  label={
-                    <CardHeader
-                      // avatar={
-                      //   <Avatar sx={{ bgcolor: "primary.main" }}>🏠</Avatar>
-                      // }
-                      title={
-                        <Box
-                          display={"flex"}
-                          justifyContent={"space-between"}
-                          sx={{ flexGrow: 1 }}
-                        >
-                          <Typography m={1} fontWeight={600}>
-                            {shipping?.title}
-                          </Typography>
-                        </Box>
-                      }
-                      subheader={
-                        <Typography variant="body2" color="text.secondary">
-                          {Constant.CURRENCY[Constant.PRIAMRY_CURRENCY].SYMBOL}
-                          {shipping?.price}
+          {shippingMethods.map((shipping) => (
+            <Card
+              key={shipping?.name}
+              onClick={() => {
+                setSelectedShipping(shipping?.name);
+              }}
+              sx={{
+                m: 1,
+                borderRadius: 2,
+                transition: "0.3s",
+                border: () =>
+                  String(selectedShipping) === String(shipping?.name)
+                    ? `2px solid var(--secondary-color)`
+                    : "1px solid #ddd",
+                "&:hover": {
+                  boxShadow: 4,
+                  borderColor: "var(--secondary-color)",
+                },
+              }}
+              elevation={
+                String(selectedShipping) === String(shipping?.name) ? 2 : 1
+              }
+            >
+              <FormControlLabel
+                value={shipping?.name}
+                checked={String(selectedShipping) === String(shipping?.name)}
+                control={<Radio />}
+                sx={{ width: "100%", m: 1 }}
+                label={
+                  <CardHeader
+                    title={
+                      <Box
+                        display={"flex"}
+                        justifyContent={"space-between"}
+                        sx={{ flexGrow: 1 }}
+                      >
+                        <Typography m={1} fontWeight={600}>
+                          {shipping?.title}
                         </Typography>
-                      }
-                      // action={
-                      //   <Badge
-                      //     color="primary"
-                      //     badgeContent={shipping?.tag}
-                      //     overlap="circular"
-                      //   ></Badge>
-                      // }
-                    />
-                  }
-                />
-              </Card>
-            ))}
-          </RadioGroup>{" "}
-        </Box>{" "}
-      </>
+                      </Box>
+                    }
+                    subheader={
+                      <Typography variant="body2" color="text.secondary">
+                        {Constant.CURRENCY[Constant.PRIAMRY_CURRENCY].SYMBOL}
+                        {shipping?.price}
+                      </Typography>
+                    }
+                  />
+                }
+              />
+            </Card>
+          ))}
+        </RadioGroup>
+      </Box>
     );
   };
 
@@ -308,7 +296,7 @@ const Payment = () => {
     return (
       <Container
         maxWidth={"md"}
-        sx={{ margin: "10ox auto", border: "0px solid red" }}
+        sx={{ margin: "10px auto" }}
       >
         <Grid container gap={1}>
           <Grid size={{ xs: 12, sm: 12 }} component={Card} elevation={2}>
@@ -543,56 +531,66 @@ const Payment = () => {
       newSkipped = new Set(newSkipped.values());
       newSkipped.delete(activeStep);
     }
-    if (activeStep == 0) {
+    if (activeStep === 0) {
       if (!selectedAddress) {
         toast.error("Please select an address");
         return;
       }
     }
-    if (activeStep == 2) {
+    if (activeStep === 1) {
+      if (!selectedShipping) {
+        toast.error("Please select a shipping method");
+        return;
+      }
+    }
+    if (activeStep === 2) {
       if (!order?.paymentMethod) {
         toast.error("Please select a payment method");
         return;
       }
-      const reqData = {
-        ...order,
-        addressId: selectedAddress?.id,
-      };
-      const res: any = await getAPIData(
-        endPoint?.order?.create,
-        reqData,
-        "POST",
-      );
-      if (res?.code === "0000") {
-        toast.success(res?.message);
-        if (order?.paymentMethod == "ONLINE") {
-          if (res?.data?.checkoutUrl) {
-            window.location.href = res?.data?.checkoutUrl;
+      showLoader();
+      try {
+        const reqData = {
+          ...order,
+          addressId: selectedAddress?.id,
+        };
+        const res: any = await getAPIData(
+          endPoint?.order?.create,
+          reqData,
+          HTTP_METHODS.POST,
+        );
+        if (res?.code === "0000") {
+          toast.success(res?.message);
+          if (order?.paymentMethod === "ONLINE") {
+            if (res?.data?.checkoutUrl) {
+              window.location.href = res?.data?.checkoutUrl;
+            } else {
+              console.error("error while creating order: ", res?.errors?.[0]);
+              toast.error("Something went wrong");
+            }
           } else {
-            console.error("error while creating order: ", res?.errors[0]);
-            toast.error("Something went wrong");
+            navigate("/order/" + res?.data?.id);
           }
         } else {
-          navigate("/order/" + res?.data?.id);
+          toast.error(res?.message || "Something went wrong");
         }
-      } else {
-        toast.error(res?.message || "Something went wrong");
+      } catch (error: any) {
+        toast.error(error?.message || "Something went wrong");
+      } finally {
+        hideLoader();
       }
+      return;
     }
     setActiveStep((prev) => prev + 1);
-    if (activeStep === steps.length) {
-      // setActiveStep(0);
-    }
     setSkipped(newSkipped);
   };
 
   const handleBack = () => {
-    if (!isStepOptional(activeStep)) {
-      if (activeStep == 0) {
-        navigate(-1);
-      }
-      setActiveStep((prev) => prev - 1);
+    if (activeStep === 0) {
+      navigate(-1);
+      return;
     }
+    setActiveStep((prev) => prev - 1);
   };
 
   const allowNext = (): boolean => {
@@ -600,11 +598,15 @@ const Payment = () => {
       return false;
     }
 
+    if (activeStep === 1 && !selectedShipping) {
+      return false;
+    }
+
     if (activeStep === 2 && !order?.paymentMethod) {
       return false;
     }
 
-    return true; // ✅ THIS WAS MISSING
+    return true;
   };
 
   // const handleSkip = () => {
@@ -681,7 +683,7 @@ const Payment = () => {
                 <OutlinedButton
                   variant="outlined"
                   onClick={handleBack}
-                  // visiblity={activeStep == 0 ? "hidden" : "visible"}
+                // visiblity={activeStep == 0 ? "hidden" : "visible"}
                 >
                   Back
                 </OutlinedButton>
