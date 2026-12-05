@@ -228,6 +228,7 @@ export default class BaseDao {
     try {
       // if (empty(id) || !ulidValidateid)) throw new Error("Invalid ID");
       const repo = tx ? tx[this.modelName] : this.repository;
+      console.log("repo: ", repo);
       return await repo.findUnique({ where: { id }, ...options });
     } catch (e) {
       logError(e, "[BASE-DAO-FIND-BY-ID]");

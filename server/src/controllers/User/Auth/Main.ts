@@ -122,7 +122,7 @@ export default class Main {
     const { contextResponse, contextError, contextUser } = req;
     try {
       const user = await UserDao.findById(contextUser.id, null, {
-        include: { addresses: true },
+        include: { addresses: true, cartItems: true },
       });
       if (!user)
         throw contextError.client(

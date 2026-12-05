@@ -1,7 +1,7 @@
 // DAOs
 
 import { USER_MSG } from "@common/messages";
-import OrderDao from "@models/OrderDao";
+
 import OrderItemDao from "@models/OrderItemDao";
 import { ProductDao } from "@models/ProductDao";
 import { PaymentMethod } from "@prisma/client";
@@ -13,6 +13,7 @@ import config from "@config";
 import Constant from "@config/Constant";
 import prisma from "../../../prisma";
 import Format from "./helper";
+import { OrderDao } from "@models/OrderDao";
 
 //--------------------------------------------------------------
 export default class Main {
@@ -223,6 +224,37 @@ export default class Main {
       contextResponse.sendOk(Format.list(list), USER_MSG.ORDER.LIST.SUCCESS);
     } catch (e) {
       contextResponse.sendError(e);
+    }
+  }
+
+  static async details(req: any) {
+    const { contextResponse, contextError, contextUser } = req;
+    try {
+      console.log("req.params: ", req.params);
+      const sanitizeResult = await sanitize(req.params, {
+        id: `required | exist: Order.id (${USER_MSG.ORDER.DETAILS.NOT_FOUND})`,
+      });
+      if (sanitizeResult?.error || !sanitizeResult?.body) {
+        throw contextError.client(sanitizeResult);
+      }
+      const body = sanitizeResult.body;
+      const data = await OrderDao.findById(body.id, null, {
+        include: {
+          address: true,
+          orderItems: {
+            include: {
+              product: true,
+            },
+          },
+        },
+      });
+
+      if (isQueryError(data)) {
+        throw contextError.client(USER_MSG.ORDER.DETAILS.FAILED);
+      }
+      contextResponse.sendOk(data);
+    } catch (error) {
+      contextResponse.sendError(error);
     }
   }
 }

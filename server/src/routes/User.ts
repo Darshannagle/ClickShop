@@ -51,6 +51,7 @@ route.delete("/cart-item/delete", userAuth, CartIItem.Main.delete);
 // Order ------------------------------------------
 route.post("/order/create", userAuth, Order.Main.create);
 route.get("/order/list", userAuth, Order.Main.list);
+route.get("/order/details/:id", userAuth, Order.Main.details);
 
 // Address ------------------------------------------
 route.post("/address/create", userAuth, Address.Main.create);

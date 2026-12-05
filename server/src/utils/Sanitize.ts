@@ -777,6 +777,14 @@ export const sanitize = async (rawData: any, validation: any): Promise<any> => {
             if (!empty(extractQueryWithRelationResult.relations))
               options.relations = extractQueryWithRelationResult.relations;
 
+            console.log("modelAndKey[0]: ", modelAndKey[0]);
+            console.log("query: ", query);
+            console.log("options: ", options);
+            console.log(
+              "models[modelAndKey[0]]: ",
+              Object.keys(models[modelAndKey[0]]),
+            );
+            console.log(models[modelAndKey[0]][`${modelAndKey[0]}Dao`]);
             const record: any = await models[modelAndKey[0]][
               `${modelAndKey[0]}Dao`
             ].findOne(query, options);

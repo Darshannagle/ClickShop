@@ -1,165 +1,238 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import {
+  Alert,
+  Avatar,
   Box,
+  Button,
   Card,
   CardContent,
+  Checkbox,
+  Chip,
   CircularProgress,
+  Dialog,
+  DialogActions,
+  DialogContent,
+  DialogTitle,
+  Divider,
+  FormControl,
+  FormControlLabel,
+  FormLabel,
   Grid,
+  IconButton,
+  InputAdornment,
+  Radio,
+  RadioGroup,
+  Stack,
   Tab,
   Tabs,
-  Typography,
-  Divider,
-  Alert,
-  List,
-  ListItem,
   TextField,
-  RadioGroup,
-  Radio,
-  FormControlLabel,
-  Modal,
-  FormControl,
-  FormLabel,
-  Button,
-  ListItemButton,
-  IconButton,
-  Checkbox,
+  Typography,
   useMediaQuery,
   useTheme,
-  Chip,
-  Stack,
-  InputAdornment,
 } from "@mui/material";
-import ShoppingBagIcon from "@mui/icons-material/ShoppingBag";
-import LocationOnIcon from "@mui/icons-material/LocationOn";
-import PersonIcon from "@mui/icons-material/Person";
-import { getAPIData, HTTP_METHODS } from "../helper/apiHelper";
-import { endPoint } from "../config/siteConfig";
-import toast from "react-hot-toast";
-import { useLoader } from "../context/LoaderContext";
 import {
   AccessTime,
   AccountCircle,
-  BadgeOutlined,
   ChevronRight,
+  Close,
   Delete,
+  Edit,
   Email,
-  Mode,
+  LocationOn,
+  Person,
   Phone,
   SaveOutlined,
+  ShoppingBag,
   ShoppingBagOutlined,
 } from "@mui/icons-material";
-import ContainedButton from "@/Components/Button/ContainedButton";
+import toast from "react-hot-toast";
+import { useNavigate } from "react-router-dom";
+
+import { getAPIData, HTTP_METHODS } from "../helper/apiHelper";
+import { endPoint } from "../config/siteConfig";
 import Constant from "@/config/Constant";
 
+/* -------------------------------------------------------------------------- */
+/*                               SHARED STYLING                               */
+/* -------------------------------------------------------------------------- */
+
+const BRAND = "var(--secondary-color)";
+
+const cardSx = {
+  borderRadius: 3,
+  border: "1px solid",
+  borderColor: "divider",
+  boxShadow: "none",
+};
+
+const inputSx = {
+  "& .MuiOutlinedInput-root": { borderRadius: 2, backgroundColor: "#fff" },
+};
+
+const tabSx = {
+  textTransform: "none",
+  fontSize: { xs: 12, md: 14 },
+  fontWeight: 500,
+  minHeight: { xs: 64, md: 52 },
+  color: "text.secondary",
+  // desktop: icon + label on one row, left aligned
+  flexDirection: { xs: "column", md: "row" },
+  justifyContent: { xs: "center", md: "flex-start" },
+  gap: { xs: 0.25, md: 1.5 },
+  px: { md: 3 },
+  "& .MuiTab-iconWrapper": { m: "0 !important" },
+  "&.Mui-selected": { color: BRAND, fontWeight: 600 },
+} as const;
+
+/* -------------------------------------------------------------------------- */
+/*                                    TYPES                                   */
+/* -------------------------------------------------------------------------- */
+
+interface Profile {
+  fullName: string;
+  email: string;
+  phone: string;
+  gender: "MALE" | "FEMALE" | "OTHERS" | string;
+}
+
+interface Address {
+  id: string;
+  addressLine1: string;
+  addressLine2: string;
+  city: string;
+  state: string;
+  country: string;
+  pinCode: string;
+  addressType: "HOME" | "WORK";
+  default: boolean;
+}
+
+const EMPTY_PROFILE: Profile = {
+  fullName: "",
+  email: "",
+  phone: "",
+  gender: "MALE",
+};
+
+const EMPTY_ADDRESS: Address = {
+  id: "",
+  addressLine1: "",
+  addressLine2: "",
+  city: "",
+  state: "",
+  country: "",
+  pinCode: "",
+  addressType: "HOME",
+  default: false,
+};
+
+// API sometimes returns addressType as a string, sometimes as { key, label }
+const addressTypeKey = (t: any): "HOME" | "WORK" =>
+  ((typeof t === "string" ? t : t?.key) as "HOME" | "WORK") ?? "HOME";
+
+const addressTypeLabel = (t: any) =>
+  typeof t === "object" && t?.label
+    ? t.label
+    : addressTypeKey(t) === "WORK"
+      ? "Work"
+      : "Home";
+
+/* -------------------------------------------------------------------------- */
+/*                                  MAIN PAGE                                 */
+/* -------------------------------------------------------------------------- */
+
 export default function MyAccount() {
-  // check whether it is desktop :
-  const isDesktop = useMediaQuery(useTheme().breakpoints.up("md"));
+  const theme = useTheme();
+  const isDesktop = useMediaQuery(theme.breakpoints.up("md"));
+
   const [tab, setTab] = useState(0);
-  const [profile, setProfile] = useState({
-    fullName: "",
-    email: "",
-    phone: "",
-    gender: "MALE",
-  });
+  const [profile, setProfile] = useState<Profile>(EMPTY_PROFILE);
+  const [orders, setOrders] = useState<any[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
-  // const { tabId } = useParams();
-  // setTab(parseInt(tabId) || 0);
-
-  const [orders, setOrders] = useState([]);
-  const [loading, setLoading] = useState({
-    profile: false,
-    address: false,
-  });
-  const [error, setError] = useState(null);
-  const { showLoader, hideLoader } = useLoader();
-  const fetchProfile = async () => {
+  const fetchProfile = async (): Promise<Profile | null> => {
     try {
       const res = await getAPIData(endPoint.user.profile, {}, HTTP_METHODS.GET);
-      if (res?.code === "0000") {
-        // toast.success(res?.message);
-        return res?.data;
-      } else {
-        setError(res?.message);
-        toast.error(res?.message || "Something went wrong");
-        return null;
-      }
-    } catch (error) {
-      toast.error(error?.message || "Something went wrong");
+      if (res?.code === "0000") return res?.data;
+      setError(res?.message || "Could not load your profile");
+      return null;
+    } catch (e: any) {
+      setError(e?.message || "Could not load your profile");
       return null;
     }
   };
 
-  const getOrders = async () => {
+  const fetchOrders = async (): Promise<any[]> => {
     try {
       const res = await getAPIData(endPoint.order.list, {}, HTTP_METHODS.GET);
-      if (res?.code === "0000") {
-        // toast.success(res?.message);
-        return res?.data;
-      } else {
-        setError(res?.message);
-        toast.error(res?.message || "Something went wrong");
-        return [];
-      }
-    } catch (error) {
-      toast.error(error?.message || "Something went wrong");
+      if (res?.code === "0000") return res?.data ?? [];
+      toast.error(res?.message || "Could not load your orders");
+      return [];
+    } catch (e: any) {
+      toast.error(e?.message || "Could not load your orders");
       return [];
     }
   };
 
-  const updateProfile = async () => {
+  const loadAccountData = useCallback(async () => {
+    setLoading(true);
+    setError(null);
+    const [profileData, ordersData] = await Promise.all([
+      fetchProfile(),
+      fetchOrders(),
+    ]);
+    if (profileData) setProfile({ ...EMPTY_PROFILE, ...profileData });
+    setOrders(ordersData);
+    setLoading(false);
+  }, []);
+
+  useEffect(() => {
+    loadAccountData();
+  }, [loadAccountData]);
+
+  const saveProfile = async () => {
+    setSaving(true);
     try {
-      const res = await getAPIData(endPoint.user.update, profile, HTTP_METHODS.PUT);
+      const res = await getAPIData(
+        endPoint.user.update,
+        profile,
+        HTTP_METHODS.PUT,
+      );
       if (res?.code === "0000") {
-        showLoader();
-        toast.success(res?.message);
-        setProfile(res?.data);
-        // return res?.data;
+        toast.success(res?.message || "Profile updated");
+        if (res?.data) setProfile({ ...EMPTY_PROFILE, ...res.data });
       } else {
-        // setError(res?.message);
         toast.error(res?.message || "Something went wrong");
       }
-    } catch (error) {
-      toast.error(error?.message || "Something went wrong");
+    } catch (e: any) {
+      toast.error(e?.message || "Something went wrong");
     } finally {
-      hideLoader();
+      setSaving(false);
     }
   };
 
-  useEffect(() => {
-    const loadAccountData = async () => {
-      try {
-        setLoading((prev) => ({ ...prev, profile: true }));
-
-        const [profileData, ordersData] = await Promise.all([
-          fetchProfile(),
-          getOrders(),
-        ]);
-
-        setProfile(profileData);
-        setOrders(ordersData);
-      } catch (error) {
-        setError(error.message);
-        toast.error(error.message || "Please login to view your account");
-      } finally {
-        setLoading((prev) => ({ ...prev, profile: false }));
-      }
-    };
-
-    loadAccountData();
-  }, []);
-
-  if (loading?.profile) {
+  if (loading) {
     return (
       <Box display="flex" justifyContent="center" mt={8}>
-        <CircularProgress />
+        <CircularProgress sx={{ color: BRAND }} />
       </Box>
     );
   }
 
   if (error) {
     return (
-      <Box maxWidth={500} mx="auto" mt={6}>
-        <Alert severity="warning" variant="outlined">
+      <Box maxWidth={500} mx="auto" mt={6} px={2}>
+        <Alert
+          severity="warning"
+          variant="outlined"
+          action={
+            <Button color="inherit" size="small" onClick={loadAccountData}>
+              Retry
+            </Button>
+          }
+        >
           {error}
         </Alert>
       </Box>
@@ -167,859 +240,907 @@ export default function MyAccount() {
   }
 
   return (
-    <Box maxWidth="lg" mx="auto" mt={4}>
-      <Grid container spacing={3}>
-        {/* LEFT SIDEBAR */}
+    <Box
+      maxWidth="lg"
+      mx="auto"
+      mt={{ xs: 2, md: 4 }}
+      mb={4}
+      px={{ xs: 1.5, sm: 2 }}
+    >
+      <Grid container spacing={{ xs: 2, md: 3 }} alignItems="flex-start">
+        {/* ------------------------------ SIDEBAR ----------------------------- */}
         <Grid size={{ xs: 12, md: 4 }}>
-          <Card>
-            <CardContent sx={{ textAlign: "center" }}>
-              {/* <Avatar sx={{ width: 64, height: 64, mx: "auto", mb: 1 }}>
-                {profile?.fullName?.toUpperCase().at(0)}
-              </Avatar> */}
-              <Typography variant="h6">{profile?.email}</Typography>
-              <Typography variant="body2" color="text.secondary">
-                Customer
-              </Typography>
+          <Card
+            sx={{
+              ...cardSx,
+              position: { md: "sticky" },
+              top: { md: 16 },
+              overflow: "hidden",
+            }}
+          >
+            <CardContent
+              sx={{
+                display: "flex",
+                flexDirection: { xs: "row", md: "column" },
+                alignItems: "center",
+                gap: { xs: 1.5, md: 1 },
+                textAlign: { xs: "left", md: "center" },
+                py: { xs: 1.5, md: 3 },
+              }}
+            >
+              <Avatar
+                sx={{
+                  width: { xs: 44, md: 72 },
+                  height: { xs: 44, md: 72 },
+                  bgcolor: BRAND,
+                  color: "#fff",
+                  fontSize: { xs: 18, md: 28 },
+                }}
+              >
+                {profile.fullName?.trim()?.charAt(0)?.toUpperCase() || (
+                  <Person />
+                )}
+              </Avatar>
+              <Box sx={{ minWidth: 0 }}>
+                {profile.fullName && (
+                  <Typography variant="subtitle1" fontWeight={600} noWrap>
+                    {profile.fullName}
+                  </Typography>
+                )}
+                <Typography
+                  variant="body2"
+                  color="text.secondary"
+                  noWrap
+                  sx={{ maxWidth: "100%" }}
+                >
+                  {profile.email}
+                </Typography>
+              </Box>
             </CardContent>
             <Divider />
             <Tabs
               value={tab}
-              // textColor="primary"
               onChange={(_, v) => setTab(v)}
               orientation={isDesktop ? "vertical" : "horizontal"}
-              variant={isDesktop ? "standard" : "fullWidth"}
+              variant="fullWidth"
+              aria-label="Account sections"
               sx={{
-                color: "black",
-                width: "100%",
-                height: isDesktop ? "100%" : "auto",
-                "& .MuiTabs-indicator": {
-                  // display: "none",
-                  backgroundColor: "transparent",
-                },
-                "& .MuiTab-root": {
-                  color: "#6e6e6e", // inactive tab color
-                },
+                "& .MuiTabs-indicator": isDesktop
+                  ? { left: 0, right: "auto", width: 3, backgroundColor: BRAND }
+                  : { backgroundColor: BRAND, height: 3 },
                 "& .MuiTab-root.Mui-selected": {
-                  // border: "1px solid black",
-                  backgroundColor: "var(--secondary-color)",
-                  color: "whitesmoke",
-                  fontWeight: 600,
-                },
-                "& .MuiTabs-flexContainer": {
-                  height: "100%",
-                  justifyContent: "stretch",
+                  backgroundColor: "action.hover",
                 },
               }}
             >
               <Tab
-                icon={<PersonIcon />}
+                icon={<Person />}
+                iconPosition="start"
                 label="Profile"
-                sx={{
-                  textTransform: "none",
-                  fontSize: "10px",
-                  flex: 1,
-                  minHeight: 56,
-                }}
+                sx={tabSx}
               />
               <Tab
-                icon={<LocationOnIcon />}
+                icon={<LocationOn />}
+                iconPosition="start"
                 label="Addresses"
-                sx={{
-                  textTransform: "none",
-                  fontSize: "10px",
-                  flex: 1,
-                  minHeight: 56,
-                }}
+                sx={tabSx}
               />
               <Tab
-                icon={<ShoppingBagIcon />}
+                icon={<ShoppingBag />}
+                iconPosition="start"
                 label="Orders"
-                sx={{
-                  textTransform: "none",
-                  fontSize: "10px",
-                  flex: 1,
-                  minHeight: 56,
-                }}
+                sx={tabSx}
               />
             </Tabs>
           </Card>
         </Grid>
 
-        {/* RIGHT CONTENT */}
+        {/* ------------------------------ CONTENT ----------------------------- */}
         <Grid size={{ xs: 12, md: 8 }}>
-          {tab === 0 && <ProfileTab profile={profile} />}
+          {tab === 0 && (
+            <ProfileTab
+              profile={profile}
+              setProfile={setProfile}
+              onSave={saveProfile}
+              saving={saving}
+            />
+          )}
           {tab === 1 && <AddressTab />}
           {tab === 2 && <OrdersTab orders={orders} />}
         </Grid>
       </Grid>
     </Box>
   );
+}
 
-  /* ---------------- TAB COMPONENTS ---------------- */
+/* -------------------------------------------------------------------------- */
+/*                                 PROFILE TAB                                */
+/* -------------------------------------------------------------------------- */
+// NOTE: defined at module level on purpose. Declared inside MyAccount, React
+// treats it as a brand-new component type on every render and remounts it,
+// which drops input focus after each keystroke.
 
-  function ProfileTab({ profile }) {
-    // Helper for consistent input styling
-    const inputSx = {
-      backgroundColor: "#fff",
-      "& .MuiOutlinedInput-root": {
-        borderRadius: 2,
-      },
-    };
+interface ProfileTabProps {
+  profile: Profile;
+  setProfile: React.Dispatch<React.SetStateAction<Profile>>;
+  onSave: () => void;
+  saving: boolean;
+}
 
-    return (
-      <Card
-        sx={{
-          overflow: "visible",
-          borderRadius: 3,
-          boxShadow: "0 8px 24px rgba(0,0,0,0.06)",
-          border: "1px solid",
-          borderColor: "divider",
-        }}
-      >
-        {/* Header Section */}
-        <Box
-          sx={{
-            p: 3,
-            background: "var(--secondary-color)",
-            // `linear-gradient(to right, ${theme.palette.grey[700]}, ${theme.palette.common.black})`,
-            color: "white",
-            borderTopLeftRadius: 12,
-            borderTopRightRadius: 12,
-          }}
-        >
-          <Box sx={{ display: "flex", alignItems: "center", gap: 1.5 }}>
-            <BadgeOutlined sx={{ fontSize: 28 }} />
-            <Box>
-              <Typography variant="h6" fontWeight={700}>
-                Account Details
-              </Typography>
-              <Typography variant="body2" sx={{ opacity: 0.9 }}>
-                Manage your personal information
-              </Typography>
-            </Box>
-          </Box>
-        </Box>
+function ProfileTab({ profile, setProfile, onSave, saving }: ProfileTabProps) {
+  const update = (field: keyof Profile, value: string) =>
+    setProfile((prev) => ({ ...prev, [field]: value }));
 
-        <Divider />
+  const radio = (
+    <Radio size="small" sx={{ "&.Mui-checked": { color: BRAND } }} />
+  );
 
-        <CardContent sx={{ p: { xs: 2, sm: 4 } }}>
-          <Grid container spacing={3}>
-            {/* Full Name */}
-            <Grid size={{ xs: 12, md: 6 }}>
-              <TextField
-                fullWidth
-                size="small"
-                label="Full Name"
-                value={profile?.fullName || ""}
-                onChange={(e) => {
-                  setProfile((prev) => ({
-                    ...prev,
-                    fullName: e.target.value,
-                  }));
-                }}
-                InputProps={{
+  return (
+    <Card sx={cardSx}>
+      <Box sx={{ px: { xs: 2, sm: 3 }, py: 2.5 }}>
+        <Typography variant="h6" fontWeight={700}>
+          Account details
+        </Typography>
+        <Typography variant="body2" color="text.secondary">
+          Manage your personal information
+        </Typography>
+      </Box>
+      <Divider />
+
+      <CardContent sx={{ p: { xs: 2, sm: 3 } }}>
+        <Grid container spacing={{ xs: 2, sm: 3 }}>
+          <Grid size={{ xs: 12, sm: 6 }}>
+            <TextField
+              fullWidth
+              size="small"
+              label="Full name"
+              autoComplete="name"
+              value={profile.fullName || ""}
+              onChange={(e) => update("fullName", e.target.value)}
+              slotProps={{
+                input: {
                   startAdornment: (
                     <InputAdornment position="start">
-                      <AccountCircle
-                        htmlColor="var(--secondary-color)"
-                        fontSize="small"
-                      />
+                      <AccountCircle htmlColor={BRAND} fontSize="small" />
                     </InputAdornment>
                   ),
-                }}
-                sx={inputSx}
-              />
-            </Grid>
-
-            {/* Gender Selection */}
-            <Grid size={{ xs: 12, md: 6 }}>
-              <FormControl
-                component="fieldset"
-                sx={{
-                  width: "100%",
-                  height: "100%",
-                  display: "flex",
-                  justifyContent: "center",
-                }}
-              >
-                <FormLabel
-                  component="legend"
-                  sx={{ mb: 1, fontSize: "0.8rem", color: "text.secondary" }}
-                >
-                  Gender
-                </FormLabel>
-                <RadioGroup
-                  row
-                  value={profile?.gender || ""}
-                  onChange={(_e, value) => {
-                    setProfile((prev) => ({
-                      ...prev,
-                      gender: value,
-                    }));
-                  }}
-                >
-                  <FormControlLabel
-                    value="MALE"
-                    control={
-                      <Radio
-                        size="small"
-                        sx={{
-                          // color: "black",
-                          "&.Mui-checked": {
-                            color: "var(--secondary-color)",
-                          },
-                        }}
-                      />
-                    }
-                    label="Male"
-                    sx={{ mr: 2 }}
-                  />
-                  <FormControlLabel
-                    value="FEMALE"
-                    control={
-                      <Radio
-                        size="small"
-                        sx={{
-                          // color: "black",
-                          "&.Mui-checked": {
-                            color: "var(--secondary-color)",
-                          },
-                        }}
-                      />
-                    }
-                    label="Female"
-                    sx={{ mr: 2 }}
-                  />
-                  <FormControlLabel
-                    value="OTHERS"
-                    control={
-                      <Radio
-                        size="small"
-                        sx={{
-                          // color: "black",
-                          "&.Mui-checked": {
-                            color: "var(--secondary-color)",
-                          },
-                        }}
-                      />
-                    }
-                    label="Others"
-                    sx={{
-                      color: "black",
-                      "&.Mui-checked": {
-                        color: "var(--secondary-color)",
-                      },
-                    }}
-                  />
-                </RadioGroup>
-              </FormControl>
-            </Grid>
-
-            {/* Email Address (Read Only) */}
-            <Grid size={{ xs: 12, md: 6 }}>
-              <TextField
-                fullWidth
-                size="small"
-                label="Email Address"
-                value={profile?.email || ""}
-                disabled
-                helperText="Email cannot be changed"
-                InputProps={{
-                  startAdornment: (
-                    <InputAdornment position="start">
-                      <Email
-                        htmlColor="var(--secondary-color)"
-                        fontSize="small"
-                      />
-                    </InputAdornment>
-                  ),
-                }}
-                sx={{
-                  ...inputSx,
-                  // Styling for disabled state to look cleaner
-                  "& .MuiOutlinedInput-root.Mui-disabled": {
-                    backgroundColor: "action.hover",
-                  },
-                }}
-              />
-            </Grid>
-
-            {/* Mobile Number */}
-            <Grid size={{ xs: 12, md: 6 }}>
-              <TextField
-                fullWidth
-                size="small"
-                label="Mobile Number"
-                value={profile?.phone || ""}
-                onChange={(e) => {
-                  setProfile((prev) => ({
-                    ...prev,
-                    phone: e.target.value,
-                  }));
-                }}
-                InputProps={{
-                  startAdornment: (
-                    <InputAdornment position="start">
-                      <Phone
-                        htmlColor="var(--secondary-color)"
-                        fontSize="small"
-                      />
-                    </InputAdornment>
-                  ),
-                }}
-                sx={inputSx}
-              />
-            </Grid>
+                },
+              }}
+              sx={inputSx}
+            />
           </Grid>
 
-          {/* Action Button Area */}
-          <Box sx={{ mt: 4, textAlign: "right" }}>
-            <Button
-              variant="contained"
-              size="large"
-              startIcon={<SaveOutlined />}
-              onClick={updateProfile}
-              sx={{
-                backgroundColor: "var(--secondary-color)",
-                px: 2,
-                borderRadius: 2,
-                textTransform: "none",
-                fontWeight: 600,
-                boxShadow: "0 4px 12px rgba(25, 118, 210, 0.3)",
+          <Grid size={{ xs: 12, sm: 6 }}>
+            <FormControl component="fieldset">
+              <FormLabel
+                component="legend"
+                sx={{ fontSize: "0.8rem", color: "text.secondary" }}
+              >
+                Gender
+              </FormLabel>
+              <RadioGroup
+                row
+                value={profile.gender || ""}
+                onChange={(_, value) => update("gender", value)}
+              >
+                <FormControlLabel value="MALE" control={radio} label="Male" />
+                <FormControlLabel
+                  value="FEMALE"
+                  control={radio}
+                  label="Female"
+                />
+                <FormControlLabel
+                  value="OTHERS"
+                  control={radio}
+                  label="Others"
+                />
+              </RadioGroup>
+            </FormControl>
+          </Grid>
+
+          <Grid size={{ xs: 12, sm: 6 }}>
+            <TextField
+              fullWidth
+              size="small"
+              label="Email address"
+              value={profile.email || ""}
+              disabled
+              helperText="Email cannot be changed"
+              slotProps={{
+                input: {
+                  startAdornment: (
+                    <InputAdornment position="start">
+                      <Email fontSize="small" />
+                    </InputAdornment>
+                  ),
+                },
               }}
-            >
-              Save
-            </Button>
-          </Box>
-        </CardContent>
-      </Card>
+              sx={{
+                ...inputSx,
+                "& .MuiOutlinedInput-root.Mui-disabled": {
+                  backgroundColor: "action.hover",
+                },
+              }}
+            />
+          </Grid>
+
+          <Grid size={{ xs: 12, sm: 6 }}>
+            <TextField
+              fullWidth
+              size="small"
+              label="Mobile number"
+              type="tel"
+              autoComplete="tel"
+              value={profile.phone || ""}
+              onChange={(e) => update("phone", e.target.value)}
+              slotProps={{
+                htmlInput: { inputMode: "tel", maxLength: 15 },
+                input: {
+                  startAdornment: (
+                    <InputAdornment position="start">
+                      <Phone htmlColor={BRAND} fontSize="small" />
+                    </InputAdornment>
+                  ),
+                },
+              }}
+              sx={inputSx}
+            />
+          </Grid>
+        </Grid>
+
+        <Box sx={{ mt: 4, textAlign: { xs: "center", sm: "right" } }}>
+          <Button
+            variant="contained"
+            size="small"
+            fullWidth={false}
+            disabled={saving}
+            startIcon={
+              saving ? (
+                <CircularProgress size={18} color="inherit" />
+              ) : (
+                <SaveOutlined />
+              )
+            }
+            onClick={onSave}
+            sx={{
+              width: { xs: "100%", sm: "auto" },
+              backgroundColor: BRAND,
+              borderRadius: 2,
+              textTransform: "none",
+              fontWeight: 600,
+              boxShadow: "none",
+              "&:hover": {
+                backgroundColor: BRAND,
+                opacity: 0.9,
+                boxShadow: "none",
+              },
+            }}
+          >
+            {saving ? "Saving…" : "Save changes"}
+          </Button>
+        </Box>
+      </CardContent>
+    </Card>
+  );
+}
+
+/* -------------------------------------------------------------------------- */
+/*                                ADDRESS TAB                                 */
+/* -------------------------------------------------------------------------- */
+
+function AddressTab() {
+  const theme = useTheme();
+  const isMobile = useMediaQuery(theme.breakpoints.down("sm"));
+
+  const [addresses, setAddresses] = useState<Address[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [submitting, setSubmitting] = useState(false);
+  const [isOpen, setIsOpen] = useState(false);
+  const [isUpdate, setIsUpdate] = useState(false);
+  const [selected, setSelected] = useState<Address>(EMPTY_ADDRESS);
+
+  const fetchAddresses = useCallback(async () => {
+    try {
+      const res = await getAPIData(endPoint.address.list, {}, HTTP_METHODS.GET);
+      if (res?.code === "0000") setAddresses(res?.data ?? []);
+      else toast.error(res?.message || "Failed to fetch addresses");
+    } catch (e: any) {
+      toast.error(e?.message || "Failed to fetch addresses");
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    fetchAddresses();
+  }, [fetchAddresses]);
+
+  const handleChange = (field: keyof Address, value: any) =>
+    setSelected((prev) => ({ ...prev, [field]: value }));
+
+  const openModal = (address: Address = EMPTY_ADDRESS, update = false) => {
+    setSelected({
+      ...EMPTY_ADDRESS,
+      ...address,
+      addressType: addressTypeKey(address?.addressType),
+    });
+    setIsUpdate(update);
+    setIsOpen(true);
+  };
+
+  const closeModal = () => {
+    setIsOpen(false);
+    setIsUpdate(false);
+    setSelected(EMPTY_ADDRESS);
+  };
+
+  const submit = async () => {
+    setSubmitting(true);
+    try {
+      let res;
+      if (isUpdate) {
+        res = await getAPIData(
+          endPoint.address.update,
+          selected,
+          HTTP_METHODS.PUT,
+        );
+      } else {
+        const { id, ...data } = selected;
+        res = await getAPIData(
+          endPoint.address.create,
+          data,
+          HTTP_METHODS.POST,
+        );
+      }
+      if (res?.code === "0000") {
+        closeModal();
+        fetchAddresses();
+      } else {
+        toast.error(res?.message || "Something went wrong");
+      }
+    } catch (e: any) {
+      toast.error(e?.message || "Something went wrong");
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const deleteAddress = async (addressId: string) => {
+    if (!window.confirm("Delete this address?")) return;
+    try {
+      const res = await getAPIData(
+        `${endPoint.address.delete}?id=${addressId}`,
+        {},
+        HTTP_METHODS.DELETE,
+      );
+      if (res?.code === "0000") {
+        toast.success(res?.message || "Address deleted");
+        fetchAddresses();
+      } else {
+        toast.error(res?.message || "Something went wrong");
+      }
+    } catch (e: any) {
+      toast.error(e?.message || "Something went wrong");
+    }
+  };
+
+  const canSubmit =
+    !!selected.addressLine1.trim() &&
+    !!selected.city.trim() &&
+    !!selected.state.trim() &&
+    !!selected.pinCode.trim();
+
+  if (loading) {
+    return (
+      <Box display="flex" justifyContent="center" mt={8}>
+        <CircularProgress sx={{ color: BRAND }} />
+      </Box>
     );
   }
 
-  interface Address {
-    id: string;
-    addressLine1: string;
-    addressLine2: string;
-    city: string;
-    state: string;
-    country: string;
-    pinCode: string;
-    addressType: "HOME" | "WORK";
-    // addressType: { key: string; label: string };
-    default: boolean;
-  }
+  return (
+    <Card sx={cardSx}>
+      <Stack
+        direction="row"
+        justifyContent="space-between"
+        alignItems="center"
+        sx={{ px: { xs: 2, sm: 3 }, py: 2 }}
+      >
+        <Typography variant="h6" fontWeight={700}>
+          Saved addresses
+        </Typography>
+        <Button
+          variant="outlined"
+          size="small"
+          onClick={() => openModal()}
+          sx={{
+            textTransform: "none",
+            borderRadius: 2,
+            color: BRAND,
+            borderColor: BRAND,
+          }}
+        >
+          Add address
+        </Button>
+      </Stack>
+      <Divider />
 
-  function AddressTab() {
-    const initialAddress: Address = {
-      id: "",
-      addressLine1: "",
-      addressLine2: "",
-      city: "",
-      state: "",
-      country: "",
-      pinCode: "",
-      addressType: "HOME",
-      default: false,
-    };
+      <CardContent sx={{ p: { xs: 2, sm: 3 } }}>
+        {addresses.length ? (
+          <Grid container spacing={2}>
+            {addresses.map((addr) => (
+              <Grid key={addr.id} size={{ xs: 12, lg: 6 }}>
+                <Box
+                  sx={{
+                    // height: "100%",
+                    display: "flex",
+                    flexDirection: "column",
+                    gap: 1,
+                    p: 2,
+                    borderRadius: 2,
+                    border: "1px solid",
+                    // borderColor: addr.default ? BRAND : "divider",
+                    borderColor: "divider",
+                  }}
+                >
+                  <Stack direction="row" spacing={1} alignItems="center">
+                    <Chip
+                      size="small"
+                      label={addressTypeLabel(addr.addressType)}
+                      sx={{
+                        backgroundColor: BRAND,
+                        color: "#fff",
+                        borderRadius: 1,
+                      }}
+                    />
+                    {addr.default && (
+                      <Chip
+                        size="small"
+                        variant="outlined"
+                        label="Default"
+                        sx={{ borderRadius: 1 }}
+                      />
+                    )}
+                    <Box flex={1} />
+                    <IconButton
+                      sx={{ border: 1, borderRadius: "5px" }}
+                      size="small"
+                      aria-label="Edit address"
+                      onClick={() => openModal(addr, true)}
+                      color="warning"
+                    >
+                      <Edit fontSize="small" />
+                    </IconButton>
+                    <IconButton
+                      sx={{ border: 1, borderRadius: "5px" }}
+                      size="small"
+                      aria-label="Delete address"
+                      color="error"
+                      onClick={() => deleteAddress(addr.id)}
+                    >
+                      <Delete fontSize="small" />
+                    </IconButton>
+                  </Stack>
 
-    const [addresses, setAddresses] = useState<Address[]>([]);
-    const [isOpen, setIsOpen] = useState(false);
-    const [isUpdate, setIsUpdate] = useState(false);
-    const [selectedAddress, setSelectedAddress] =
-      useState<Address>(initialAddress);
-    const [loading, setLoading] = useState({
-      address: false,
-    });
-
-    /* ----------------------------- API CALLS ----------------------------- */
-
-    const fetchAddresses = async () => {
-      setLoading((prev) => ({ ...prev, address: true }));
-      try {
-        const res = await getAPIData(endPoint.address.list, {}, HTTP_METHODS.GET);
-        if (res?.code === "0000") {
-          setAddresses(res?.data ?? []);
-        } else {
-          toast.error(res?.message || "Failed to fetch addresses");
-        }
-      } catch (error: any) {
-        toast.error(error?.message || "Failed to fetch addresses");
-      } finally {
-        setLoading((prev) => ({ ...prev, address: false }));
-      }
-    };
-
-    const deleteAddress = async (addressId: string) => {
-      try {
-        const res = await getAPIData(
-          `${endPoint.address.delete}?id=${addressId}`,
-          {}, HTTP_METHODS.DELETE
-        );
-
-        if (res?.code === "0000") {
-          toast.success(res?.message);
-          fetchAddresses();
-        } else {
-          toast.error(res?.message || "Something went wrong");
-        }
-      } catch (error: any) {
-        toast.error(error?.message || "Something went wrong");
-      }
-    };
-
-    const addAddress = async () => {
-      try {
-        const data = { ...selectedAddress };
-        delete (data as any).id;
-        const res = await getAPIData(endPoint.address.create, data, HTTP_METHODS.POST);
-
-        if (res?.code === "0000") {
-          fetchAddresses();
-          closeModal();
-        } else {
-          toast.error(res?.message || "Something went wrong");
-        }
-      } catch (error: any) {
-        toast.error(error?.message || "Something went wrong");
-      }
-    };
-
-    const updateAddress = async () => {
-      try {
-        const res = await getAPIData(
-          endPoint.address.update,
-          selectedAddress,
-          HTTP_METHODS.PUT,
-        );
-
-        if (res?.code === "0000") {
-          fetchAddresses();
-          closeModal();
-        } else {
-          toast.error(res?.message || "Something went wrong");
-        }
-      } catch (error: any) {
-        toast.error(error?.message || "Something went wrong");
-      }
-    };
-
-    /* --------------------------- HELPER METHODS --------------------------- */
-
-    const handleChange = (field: keyof Address, value: any) => {
-      setSelectedAddress((prev) => ({
-        ...prev,
-        [field]: value,
-      }));
-    };
-
-    const showModal = async (
-      address: Address = initialAddress,
-      update = false,
-    ) => {
-      setSelectedAddress({
-        addressLine1: address?.addressLine1,
-        addressLine2: address?.addressLine2,
-        city: address?.city,
-        state: address?.state,
-        country: address?.country,
-        pinCode: address?.pinCode,
-        addressType: (address?.addressType as any)?.key ?? address?.addressType,
-        default: address?.default,
-        id: address?.id,
-      }); // clone
-      setIsUpdate(update);
-      setIsOpen(true);
-    };
-
-    const closeModal = () => {
-      setSelectedAddress(initialAddress);
-      setIsOpen(false);
-      setIsUpdate(false);
-    };
-
-    /* ------------------------------- EFFECT ------------------------------- */
-
-    useEffect(() => {
-      fetchAddresses();
-    }, []);
-
-    if (loading.address) {
-      return (
-        <Box display="flex" justifyContent="center" mt={8}>
-          <CircularProgress />
-        </Box>
-      );
-    }
-
-    return (
-      <Card>
-        <CardContent>
-          <Typography variant="h6">Saved Addresses</Typography>
-          <Divider sx={{ my: 2 }} />
-
-          {/* ------------------------------ MODAL ----------------------------- */}
-
-          <Modal open={isOpen} onClose={closeModal}>
-            <Box
+                  <Box sx={{ wordBreak: "break-word" }}>
+                    <Typography fontWeight={500}>
+                      {[addr.addressLine1, addr.addressLine2]
+                        .filter(Boolean)
+                        .join(", ")}
+                    </Typography>
+                    <Typography variant="body2" color="text.secondary">
+                      {[addr.city, addr.state].filter(Boolean).join(", ")}
+                      {addr.pinCode ? ` - ${addr.pinCode}` : ""}
+                    </Typography>
+                  </Box>
+                </Box>
+              </Grid>
+            ))}
+          </Grid>
+        ) : (
+          <Box textAlign="center" py={5}>
+            <LocationOn sx={{ fontSize: 48, color: "text.disabled" }} />
+            <Typography variant="subtitle1" mt={1}>
+              No saved addresses
+            </Typography>
+            <Typography variant="body2" color="text.secondary" mb={2}>
+              Add an address to speed up checkout.
+            </Typography>
+            <Button
+              variant="contained"
+              onClick={() => openModal()}
               sx={{
-                position: "absolute",
-                display: "grid",
-                gridTemplateColumns: {
-                  xs: "1fr",
-                  sm: "1fr 1fr",
-                  lg: "1fr 1fr 1fr",
-                },
-                gap: 2,
-                top: "50%",
-                left: "50%",
-                transform: "translate(-50%, -50%)",
-                width: { xs: "90%", md: "70%" },
-                bgcolor: "background.paper",
+                textTransform: "none",
                 borderRadius: 2,
-                boxShadow: 24,
-                p: 3,
+                backgroundColor: BRAND,
+                boxShadow: "none",
               }}
             >
+              Add address
+            </Button>
+          </Box>
+        )}
+      </CardContent>
+
+      {/* Dialog gives focus trapping, scrolling and fullscreen on phones */}
+      <Dialog
+        open={isOpen}
+        onClose={closeModal}
+        fullScreen={isMobile}
+        fullWidth
+        maxWidth="sm"
+        slotProps={{ paper: { sx: { borderRadius: isMobile ? 0 : 3 } } }}
+      >
+        <DialogTitle
+          sx={{
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "space-between",
+          }}
+        >
+          {isUpdate ? "Edit address" : "Add address"}
+          <IconButton aria-label="Close" onClick={closeModal} edge="end">
+            <Close />
+          </IconButton>
+        </DialogTitle>
+
+        <DialogContent dividers>
+          <Grid container spacing={2} sx={{ pt: 0.5 }}>
+            <Grid size={12}>
               <TextField
+                fullWidth
                 size="small"
-                label="Address Line 1"
-                value={selectedAddress.addressLine1}
+                required
+                label="Address line 1"
+                autoComplete="address-line1"
+                value={selected.addressLine1}
                 onChange={(e) => handleChange("addressLine1", e.target.value)}
               />
-
+            </Grid>
+            <Grid size={12}>
               <TextField
+                fullWidth
                 size="small"
-                label="Address Line 2"
-                value={selectedAddress.addressLine2}
+                label="Address line 2"
+                autoComplete="address-line2"
+                value={selected.addressLine2}
                 onChange={(e) => handleChange("addressLine2", e.target.value)}
               />
-
+            </Grid>
+            <Grid size={{ xs: 12, sm: 6 }}>
               <TextField
+                fullWidth
                 size="small"
+                required
                 label="City"
-                value={selectedAddress.city}
+                autoComplete="address-level2"
+                value={selected.city}
                 onChange={(e) => handleChange("city", e.target.value)}
               />
-
+            </Grid>
+            <Grid size={{ xs: 12, sm: 6 }}>
               <TextField
+                fullWidth
                 size="small"
+                required
                 label="State"
-                value={selectedAddress.state}
+                autoComplete="address-level1"
+                value={selected.state}
                 onChange={(e) => handleChange("state", e.target.value)}
               />
-
+            </Grid>
+            <Grid size={{ xs: 12, sm: 6 }}>
               <TextField
+                fullWidth
                 size="small"
                 label="Country"
-                value={selectedAddress.country}
+                autoComplete="country-name"
+                value={selected.country}
                 onChange={(e) => handleChange("country", e.target.value)}
               />
-
+            </Grid>
+            <Grid size={{ xs: 12, sm: 6 }}>
               <TextField
+                fullWidth
                 size="small"
-                label="PIN Code"
-                value={selectedAddress.pinCode}
+                required
+                label="PIN code"
+                autoComplete="postal-code"
+                value={selected.pinCode}
                 onChange={(e) => handleChange("pinCode", e.target.value)}
+                slotProps={{ htmlInput: { inputMode: "numeric" } }}
               />
-
+            </Grid>
+            <Grid size={{ xs: 12, sm: 6 }}>
               <FormControl>
-                <FormLabel>Address Type</FormLabel>
+                <FormLabel sx={{ fontSize: "0.8rem" }}>Address type</FormLabel>
                 <RadioGroup
                   row
-                  value={selectedAddress.addressType}
+                  value={selected.addressType}
                   onChange={(e) => handleChange("addressType", e.target.value)}
                 >
                   <FormControlLabel
                     value="HOME"
-                    control={<Radio size="small" />}
+                    control={
+                      <Radio
+                        size="small"
+                        sx={{
+                          color: "var(--secondary-color)", // unchecked
+                          "&.Mui-checked": {
+                            color: "black", // checked
+                          },
+                        }}
+                      />
+                    }
                     label="Home"
                   />
                   <FormControlLabel
                     value="WORK"
-                    control={<Radio size="small" />}
+                    control={
+                      <Radio
+                        size="small"
+                        sx={{
+                          color: "var(--secondary-color)", // unchecked
+                          "&.Mui-checked": {
+                            color: "black", // checked
+                          },
+                        }}
+                      />
+                    }
                     label="Work"
                   />
                 </RadioGroup>
               </FormControl>
-
+            </Grid>
+            <Grid
+              size={{ xs: 12, sm: 6 }}
+              sx={{ display: "flex", alignItems: "flex-end" }}
+            >
               <FormControlLabel
-                label="Set as Default"
+                label="Set as default"
                 control={
                   <Checkbox
+                    sx={{
+                      color: "var(--secondary-color)", // unchecked
+                      "&.Mui-checked": {
+                        color: "black", // checked
+                      },
+                    }}
                     size="small"
-                    checked={selectedAddress.default}
+                    checked={selected.default}
                     onChange={(e) => handleChange("default", e.target.checked)}
                   />
                 }
               />
+            </Grid>
+          </Grid>
+        </DialogContent>
 
-              <ContainedButton
-                variant="contained"
-                onClick={isUpdate ? updateAddress : addAddress}
-                sx={{ gridColumn: "1 / -1", textTransform: "none" }}
-              >
-                {isUpdate ? "Update Address" : "Add Address"}
-              </ContainedButton>
-            </Box>
-          </Modal>
+        <DialogActions sx={{ px: 3, py: 2 }}>
+          <Button
+            onClick={closeModal}
+            sx={{ textTransform: "none" }}
+            color="inherit"
+          >
+            Cancel
+          </Button>
+          <Button
+            variant="contained"
+            onClick={submit}
+            disabled={!canSubmit || submitting}
+            sx={{
+              textTransform: "none",
+              borderRadius: 2,
+              backgroundColor: BRAND,
+              boxShadow: "none",
+              "&:hover": {
+                backgroundColor: BRAND,
+                opacity: 0.9,
+                boxShadow: "none",
+              },
+            }}
+          >
+            {submitting
+              ? "Saving…"
+              : isUpdate
+                ? "Update address"
+                : "Add address"}
+          </Button>
+        </DialogActions>
+      </Dialog>
+    </Card>
+  );
+}
 
-          {/* ---------------------------- ADDRESS LIST ---------------------------- */}
+/* -------------------------------------------------------------------------- */
+/*                                 ORDERS TAB                                 */
+/* -------------------------------------------------------------------------- */
 
-          <List>
-            {addresses?.length ? (
-              addresses.map((addr) => (
-                <ListItem
-                  key={addr.id}
-                  sx={{
-                    border: "1px solid #ddd",
-                    borderRadius: 2,
-                    p: 2,
-                    my: 1,
-                    display: "flex",
-                    flexDirection: { xs: "column", sm: "row" },
-                    alignItems: { xs: "flex-start", sm: "center" },
-                    gap: 1,
-                  }}
-                >
-                  {/* Address Text */}
-                  <Box sx={{ flex: 1, width: "100%" }}>
-                    <Typography fontWeight={500}>
-                      {addr.addressLine1}, {addr.addressLine2}
-                    </Typography>
-
-                    <Typography variant="body2" color="text.secondary">
-                      {addr.city}, {addr.state} - {addr.pinCode}
-                    </Typography>
-                  </Box>
-
-                  {/* Actions */}
-                  <Box
-                    sx={{
-                      display: "flex",
-                      gap: 1,
-                      border: "ActiveBorder",
-                      flexWrap: "wrap",
-                      alignItems: "center",
-                      justifyContent: { xs: "flex-start", sm: "flex-end" },
-                      width: { xs: "100%", sm: "auto" },
-                    }}
-                  >
-                    {addr.default && (
-                      <Typography fontSize="10px">Default</Typography>
-                    )}
-
-                    <Chip
-                      size="small"
-                      label={(addr.addressType as any)?.label}
-                      // fontSize="10px"
-
-                      sx={{
-                        // height: "max-content",
-                        backgroundColor: "var(--secondary-color)",
-                        color: "var(--primary-color)",
-                        // p: 1,
-                        borderRadius: 1,
-                      }}
-                    ></Chip>
-
-                    <IconButton onClick={() => showModal(addr, true)}>
-                      <Mode color="warning" />
-                    </IconButton>
-
-                    <IconButton onClick={() => deleteAddress(addr?.id)}>
-                      <Delete color="error" />
-                    </IconButton>
-                  </Box>
-                </ListItem>
-              ))
-            ) : (
-              <Typography variant="body1">No addresses found</Typography>
-            )}
-
-            {/* Add New */}
-            <ListItem
-              sx={{
-                border: "1px solid black",
-                borderRadius: 2,
-                my: 1.5,
-              }}
-            >
-              <ListItemButton
-                sx={{ justifyContent: "center" }}
-                onClick={() => showModal()}
-              >
-                <Typography variant="h5">+</Typography>
-              </ListItemButton>
-            </ListItem>
-          </List>
-        </CardContent>
-      </Card>
-    );
+const getStatusProps = (status?: string) => {
+  switch (status?.toLowerCase()) {
+    case "delivered":
+    case "completed":
+      return { color: "success", label: "Delivered" };
+    case "processing":
+    case "preparing":
+    case "confirmed":
+      return { color: "primary", label: "Processing" };
+    case "shipped":
+      return { color: "info", label: "Shipped" };
+    case "cancelled":
+      return { color: "error", label: "Cancelled" };
+    case "pending":
+      return { color: "warning", label: "Pending" };
+    default:
+      return { color: "default", label: status || "Unknown" };
   }
+};
 
-  function OrdersTab({ orders }) {
-    const getStatusProps = (status) => {
-      switch (status?.toLowerCase()) {
-        case "delivered":
-        case "completed":
-          return { color: "success", label: "Delivered" };
-        case "processing":
-        case "preparing":
-        case "confirmed":
-          return { color: "primary", label: "Processing" };
-        case "shipped":
-          return { color: "info", label: "Shipped" };
-        case "cancelled":
-          return { color: "error", label: "Cancelled" };
-        case "pending":
-          return { color: "warning", label: "Pending" };
-        default:
-          return { color: "default", label: status };
-      }
-    };
+function OrdersTab({ orders }: { orders: any[] }) {
+  const navigate = useNavigate();
 
-    if (!orders?.length) {
-      return (
-        <Card
+  if (!orders?.length) {
+    return (
+      <Card
+        sx={{
+          ...cardSx,
+          textAlign: "center",
+          py: 8,
+          px: 3,
+          borderStyle: "dashed",
+          backgroundColor: "grey.50",
+        }}
+      >
+        <ShoppingBagOutlined
+          sx={{ fontSize: 56, color: "text.disabled", mb: 1 }}
+        />
+        <Typography variant="h6" gutterBottom>
+          No orders yet
+        </Typography>
+        <Typography variant="body2" color="text.secondary" mb={2}>
+          Orders you place will show up here.
+        </Typography>
+        <Button
+          variant="contained"
+          onClick={() => navigate("/")}
           sx={{
-            textAlign: "center",
-            py: 8,
-            px: 4,
-            border: "1px dashed",
-            borderColor: "divider",
-            backgroundColor: "grey.50",
+            textTransform: "none",
+            borderRadius: 2,
+            backgroundColor: BRAND,
+            boxShadow: "none",
           }}
         >
-          <ShoppingBagOutlined
-            sx={{ fontSize: 64, color: "text.disabled", mb: 2 }}
-          />
-          <Typography variant="h6" gutterBottom>
-            No Orders Yet
-          </Typography>
-          <Typography variant="body2" color="text.secondary">
-            Your order history is empty. Start shopping to see your orders here!
-          </Typography>
-        </Card>
-      );
-    }
-
-    return (
-      <Card sx={{ borderRadius: 3, boxShadow: "0 4px 20px rgba(0,0,0,0.05)" }}>
-        <CardContent>
-          <Stack
-            direction="row"
-            justifyContent="space-between"
-            alignItems="center"
-            sx={{ mb: 2 }}
-          >
-            <Typography variant="h6" fontWeight="bold">
-              My Orders
-            </Typography>
-            <Typography variant="body2" color="text.secondary">
-              {orders.length} orders found
-            </Typography>
-          </Stack>
-
-          <Divider sx={{ mb: 3 }} />
-
-          <Stack spacing={2}>
-            {orders?.map((order: any) => {
-              const statusProps = getStatusProps(order?.orderStatus?.label);
-
-              return (
-                <Box
-                  key={order?.id}
-                  sx={{
-                    display: "flex",
-                    alignItems: "center",
-                    justifyContent: "space-between",
-                    p: 2,
-                    borderRadius: 2,
-                    border: "1px solid",
-                    borderColor: "divider",
-                    backgroundColor: "#fff",
-                    transition: "all 0.2s ease-in-out",
-                    cursor: "pointer",
-                    "&:hover": {
-                      borderColor: "primary.main",
-                      boxShadow: "0 2px 10px rgba(0,0,0,0.05)",
-                      transform: "translateY(-2px)",
-                    },
-                  }}
-                >
-                  {/* Left Side: Icon & Details */}
-                  <Box sx={{ display: "flex", alignItems: "center", gap: 2 }}>
-                    <Box
-                      sx={{
-                        width: 48,
-                        height: 48,
-                        borderRadius: "50%",
-                        backgroundColor: "grey.100",
-                        display: "flex",
-                        alignItems: "center",
-                        justifyContent: "center",
-                      }}
-                    >
-                      <Box component={"img"} src={order?.images[0]}></Box>
-                      {/* <ReceiptLongOutlined color="action" /> */}
-                    </Box>
-
-                    <Box>
-                      <Typography
-                        variant="subtitle1"
-                        fontWeight="600"
-                        color="text.primary"
-                      >
-                        {order?.orderStatus?.label}
-                      </Typography>
-                      <Stack
-                        direction="row"
-                        alignItems="center"
-                        spacing={0.5}
-                        mt={0.5}
-                      >
-                        <AccessTime
-                          sx={{ fontSize: 14, color: "text.secondary" }}
-                        />
-                        <Typography variant="body2" color="text.secondary">
-                          {order.date || "Recently placed"}
-                        </Typography>
-                      </Stack>
-                    </Box>
-                  </Box>
-
-                  {/* Right Side: Price, Status & Action */}
-                  <Box
-                    sx={{
-                      textAlign: "right",
-                      display: "flex",
-                      alignItems: "center",
-                      gap: 2,
-                    }}
-                  >
-                    <Box>
-                      <Typography variant="subtitle1" fontWeight="bold">
-                        {Constant.CURRENCY[Constant.PRIAMRY_CURRENCY].SYMBOL}
-                        {order.totalAmount}
-                      </Typography>
-                      <Chip
-                        label={statusProps.label}
-                        size="small"
-                        color={statusProps.color as any}
-                        sx={{ mt: 0.5, fontWeight: 500, borderRadius: "5px" }}
-                      />
-                    </Box>
-
-                    <IconButton size="small" sx={{ ml: 1 }}>
-                      <ChevronRight fontSize="small" />
-                    </IconButton>
-                  </Box>
-                </Box>
-              );
-            })}
-          </Stack>
-        </CardContent>
+          Start shopping
+        </Button>
       </Card>
     );
   }
+
+  const currency = Constant.CURRENCY[Constant.PRIAMRY_CURRENCY].SYMBOL;
+
+  return (
+    <Card sx={cardSx}>
+      <Stack
+        direction="row"
+        justifyContent="space-between"
+        alignItems="center"
+        sx={{ px: { xs: 2, sm: 3 }, py: 2 }}
+      >
+        <Typography variant="h6" fontWeight={700}>
+          My orders
+        </Typography>
+        <Typography variant="body2" color="text.secondary">
+          {orders.length} {orders.length === 1 ? "order" : "orders"}
+        </Typography>
+      </Stack>
+      <Divider />
+
+      <CardContent sx={{ p: { xs: 1.5, sm: 3 } }}>
+        <Stack spacing={1.5}>
+          {orders.map((order: any) => {
+            const status = getStatusProps(order?.orderStatus?.label);
+            const image = order?.images?.[0];
+
+            return (
+              <Box
+                key={order?.id}
+                role="link"
+                tabIndex={0}
+                onClick={() => navigate(`/order/${order.id}`)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" || e.key === " ") {
+                    e.preventDefault();
+                    navigate(`/order/${order.id}`);
+                  }
+                }}
+                sx={{
+                  display: "flex",
+                  alignItems: "center",
+                  gap: { xs: 1.5, sm: 2 },
+                  p: { xs: 1.5, sm: 2 },
+                  borderRadius: 2,
+                  border: "1px solid",
+                  borderColor: "divider",
+                  cursor: "pointer",
+                  transition: "border-color 0.15s",
+                  "&:hover, &:focus-visible": {
+                    borderColor: BRAND,
+                    outline: "none",
+                  },
+                }}
+              >
+                {/* Thumbnail */}
+                <Box
+                  sx={{
+                    flexShrink: 0,
+                    width: { xs: 52, sm: 64 },
+                    height: { xs: 52, sm: 64 },
+                    border: "1px solid",
+                    borderColor: "divider",
+                    borderRadius: 1,
+                    overflow: "hidden",
+                    backgroundColor: "grey.100",
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "center",
+                  }}
+                >
+                  {image ? (
+                    <Box
+                      component="img"
+                      src={image}
+                      alt=""
+                      loading="lazy"
+                      sx={{ width: "100%", height: "100%", objectFit: "cover" }}
+                    />
+                  ) : (
+                    <ShoppingBagOutlined sx={{ color: "text.disabled" }} />
+                  )}
+                </Box>
+
+                {/* Details */}
+                <Box sx={{ flex: 1, minWidth: 0 }}>
+                  <Stack
+                    direction="row"
+                    spacing={1}
+                    alignItems="center"
+                    flexWrap="wrap"
+                  >
+                    <Typography variant="subtitle1" fontWeight={600} noWrap>
+                      {currency}
+                      {order.totalAmount}
+                    </Typography>
+                    <Chip
+                      label={status.label}
+                      size="small"
+                      color={status.color as any}
+                      sx={{ fontWeight: 500, borderRadius: "6px" }}
+                    />
+                  </Stack>
+                  <Stack
+                    direction="row"
+                    alignItems="center"
+                    spacing={0.5}
+                    mt={0.5}
+                  >
+                    <AccessTime
+                      sx={{ fontSize: 14, color: "text.secondary" }}
+                    />
+                    <Typography variant="body2" color="text.secondary" noWrap>
+                      {order.date || "Recently placed"}
+                    </Typography>
+                  </Stack>
+                </Box>
+
+                <ChevronRight
+                  fontSize="small"
+                  sx={{ color: "text.secondary", flexShrink: 0 }}
+                />
+              </Box>
+            );
+          })}
+        </Stack>
+      </CardContent>
+    </Card>
+  );
 }

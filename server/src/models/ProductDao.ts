@@ -44,21 +44,23 @@ export class ProductDao extends BaseDao {
     if (filters.categoryId) query.categoryId = filters.categoryId;
     if (filters.subcategoryId) query.subcategoryId = filters.subcategoryId;
     if (
-      (filters.minPrice !== undefined && filters.minPrice !== null && filters.minPrice !== "") ||
-      (filters.maxPrice !== undefined && filters.maxPrice !== null && filters.maxPrice !== "")
+      (filters.minPrice !== undefined && filters.minPrice !== null) ||
+      (filters.maxPrice !== undefined && filters.maxPrice !== null)
     ) {
       query.salePrice = {};
-      if (filters.minPrice !== undefined && filters.minPrice !== null && filters.minPrice !== "") {
+      if (filters.minPrice !== undefined && filters.minPrice !== null) {
         query.salePrice.gte = Number(filters.minPrice);
       }
-      if (filters.maxPrice !== undefined && filters.maxPrice !== null && filters.maxPrice !== "") {
+      if (filters.maxPrice !== undefined && filters.maxPrice !== null) {
         query.salePrice.lte = Number(filters.maxPrice);
       }
     }
     if (filters.brand) query.brand = filters.brand;
 
     const sortBy = filters?.sortBy || "createdAt";
-    const sortOrder = (filters?.sortOrder?.toLowerCase() === "asc" ? "asc" : "desc") as "asc" | "desc";
+    const sortOrder = (
+      filters?.sortOrder?.toLowerCase() === "asc" ? "asc" : "desc"
+    ) as "asc" | "desc";
 
     const result = await this.paginate(query, {
       page,
