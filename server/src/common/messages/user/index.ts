@@ -141,9 +141,14 @@ export const ORDER = {
     FAILED: `Failed to place order`,
   },
   LIST: {
-    SUCCESS: `Order fetched successfully`,
-    INVALID_PAYLOAD: `Invalid order payload`,
-    FAILED: `Failed to fetch order`,
+    SUCCESS: `Orders fetched successfully`,
+    INVALID_PAYLOAD: `Invalid orders payload`,
+    FAILED: `Failed to fetch orders`,
+  },
+  DETAILS: {
+    SUCCESS: `Order fetched`,
+    FAILED: `Failed to fetch orders`,
+    NOT_FOUND: `Order not found`,
   },
 };
 

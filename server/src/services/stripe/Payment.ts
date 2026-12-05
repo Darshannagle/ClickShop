@@ -1,6 +1,5 @@
-import stripe from "@config/Stripe";
 import { CartItemDao } from "@models/CartItemDao";
-import OrderDao from "@models/OrderDao";
+import { OrderDao } from "@models/OrderDao";
 
 //--------------------------------------------------------------
 export default class Payment {

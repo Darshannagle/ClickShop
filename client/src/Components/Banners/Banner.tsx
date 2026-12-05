@@ -224,7 +224,7 @@ const Banner = () => {
                 sx={{ "--Grid-padding": 0 }}
               >
                 <Grid
-                  size={{ xs: 12, sm: 6 }}
+                  size={{ xs: 12, md: 6 }}
                   sx={{
                     flexDirection: { xs: "column", md: "row" },
                     // border: "1px solid black",
@@ -266,7 +266,7 @@ const Banner = () => {
                 </Grid>
 
                 <Grid
-                  size={{ xs: 12, sm: 6 }}
+                  size={{ xs: 12, md: 6 }}
                   sx={{
                     display: "flex",
                     color: "white",
@@ -372,9 +372,8 @@ const Banner = () => {
             component="img"
             src={MacbookAir14}
             sx={{
-              height: { xs: "auto", sm: "80%" },
+              height: { xs: "auto", md: "80%" },
               transform: { md: "translateX(60%)" },
-
               display: "flex",
               marginBottom: { xs: 0, md: 0 },
               m: 0,

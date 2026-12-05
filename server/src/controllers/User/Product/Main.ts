@@ -78,7 +78,7 @@ export default class Main {
     try {
       // sanitize data {
       let sanitizeResult = await sanitize(req.query, {
-        id: `rquired | exist: Product.id (${USER_MSG.PRODUCT.DETAILS.PRODUCT_NOT_FOUND})`,
+        id: `required | exist: Product.id (${USER_MSG.PRODUCT.DETAILS.PRODUCT_NOT_FOUND})`,
       });
 
       if (sanitizeResult.error || !sanitizeResult.body)

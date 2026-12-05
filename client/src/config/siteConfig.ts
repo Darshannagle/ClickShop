@@ -56,6 +56,7 @@ interface EndPoint {
     create: string;
     list: string;
     delete: string;
+    details: string;
   };
   payment: {
     confirm: string;
@@ -118,6 +119,7 @@ const endPoint: EndPoint = {
     create: "/api/order/create",
     list: "/api/order/list",
     delete: "/api/order/delete",
+    details: "/api/order/details",
   },
   payment: {
     confirm: "/api/payment/confirm",
